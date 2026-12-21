@@ -7,7 +7,8 @@ import { currentQuota, enquiry, expectIntegrity, resetDatabase, submit } from ".
 
 beforeEach(resetDatabase);
 
-const count = (results: { allocationStatus: string }[], status: string) => results.filter((r) => r.allocationStatus === status).length;
+const count = (results: { allocationStatus: string }[], status: string) =>
+  results.filter((r) => r.allocationStatus === status).length;
 
 async function expectNoOveruse() {
   expect(await db().providerQuotaPeriod.count({ where: { usedQuota: { gt: 10 } } })).toBe(0);
@@ -18,7 +19,9 @@ describe("simultaneous enquiries", () => {
   it("allocates 10 unique enquiries evenly", async () => {
     const results = await Promise.all(Array.from({ length: 10 }, () => submit(1)));
     expect(count(results, "ALLOCATED")).toBe(10);
-    const used = await Promise.all([1, 2, 3, 4].map(async (id) => (await currentQuota(id)).usedQuota));
+    const used = await Promise.all(
+      [1, 2, 3, 4].map(async (id) => (await currentQuota(id)).usedQuota),
+    );
     expect(used).toEqual([10, 7, 7, 6]);
     await expectNoOveruse();
   });
@@ -26,7 +29,9 @@ describe("simultaneous enquiries", () => {
   it("allocates 10 of 20 when the mandatory provider has 10 places", async () => {
     const results = await Promise.all(Array.from({ length: 20 }, () => submit(2)));
     expect([count(results, "ALLOCATED"), count(results, "PENDING")]).toEqual([10, 10]);
-    expect(new Set(results.flatMap((r) => r.pendingReason ?? []))).toEqual(new Set(["Provider 5 has exhausted its monthly quota."]));
+    expect(new Set(results.flatMap((r) => r.pendingReason ?? []))).toEqual(
+      new Set(["Provider 5 has exhausted its monthly quota."]),
+    );
     await expectNoOveruse();
   });
 
@@ -41,7 +46,8 @@ describe("simultaneous enquiries", () => {
     const same = enquiry(1);
     const settled = await Promise.allSettled(Array.from({ length: 15 }, () => submit(1, same)));
     expect(settled.filter((s) => s.status === "fulfilled")).toHaveLength(1);
-    for (const s of settled) if (s.status === "rejected") expect(s.reason).toMatchObject({ code: "DUPLICATE_ENQUIRY" });
+    for (const s of settled)
+      if (s.status === "rejected") expect(s.reason).toMatchObject({ code: "DUPLICATE_ENQUIRY" });
     expect(await db().enquiry.count()).toBe(1);
     await expectNoOveruse();
   });
@@ -53,11 +59,19 @@ describe("allocation racing other operations", () => {
     const [results] = await Promise.all([
       Promise.all(Array.from({ length: 40 }, (_, i) => submit((i % 3) + 1))),
       ...payments.map((p, i) =>
-        processPaymentEvent({ eventId: `evt_race_${i}`, eventType: "payment.success", paymentId: p.externalPaymentId, amount: p.amount, currency: p.currency }),
+        processPaymentEvent({
+          eventId: `evt_race_${i}`,
+          eventType: "payment.success",
+          paymentId: p.externalPaymentId,
+          amount: p.amount,
+          currency: p.currency,
+        }),
       ),
     ]);
     expect(results).toHaveLength(40);
-    expect(await db().providerQuotaPeriod.count({ where: { providerId: { in: [1, 4, 5] } } })).toBe(6);
+    expect(await db().providerQuotaPeriod.count({ where: { providerId: { in: [1, 4, 5] } } })).toBe(
+      6,
+    );
     await expectNoOveruse();
   });
 
@@ -71,7 +85,8 @@ describe("allocation racing other operations", () => {
 
   it("rolls an ended month over once and keeps history", async () => {
     await submit(1);
-    await db().$executeRaw`UPDATE provider_quota_period SET period_start = now() - interval '2 months', period_end = now() - interval '1 day'`;
+    await db()
+      .$executeRaw`UPDATE provider_quota_period SET period_start = now() - interval '2 months', period_end = now() - interval '1 day'`;
     const results = await Promise.all(Array.from({ length: 20 }, () => submit(1)));
     expect([count(results, "ALLOCATED"), count(results, "PENDING")]).toEqual([10, 10]);
     expect(await db().providerQuotaPeriod.count({ where: { providerId: 1 } })).toBe(2);
@@ -83,7 +98,9 @@ describe("allocation racing other operations", () => {
     await setProviderActive(1, false);
     const { enquiryId } = await submit(1);
     await setProviderActive(1, true);
-    const results = await Promise.all(Array.from({ length: 10 }, () => retryPendingEnquiry(enquiryId)));
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () => retryPendingEnquiry(enquiryId)),
+    );
     expect(count(results, "ALLOCATED")).toBe(10);
     expect(await db().leadAssignment.count()).toBe(3);
     expect((await currentQuota(1)).usedQuota).toBe(1);

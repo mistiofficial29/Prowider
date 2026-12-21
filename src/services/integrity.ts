@@ -14,7 +14,10 @@ const CHECKS: [name: string, violations: Prisma.Sql][] = [
     Prisma.sql`SELECT 1 FROM lead_assignment GROUP BY enquiry_id, provider_id HAVING count(*) > 1`,
   ],
   ["No negative quota usage", Prisma.sql`SELECT 1 FROM provider_quota_period WHERE used_quota < 0`],
-  ["No quota period above its limit", Prisma.sql`SELECT 1 FROM provider_quota_period WHERE used_quota > quota_limit`],
+  [
+    "No quota period above its limit",
+    Prisma.sql`SELECT 1 FROM provider_quota_period WHERE used_quota > quota_limit`,
+  ],
   [
     "Quota usage equals the number of assignments in each period",
     Prisma.sql`SELECT 1 FROM provider_quota_period q
@@ -50,7 +53,10 @@ const CHECKS: [name: string, violations: Prisma.Sql][] = [
 export async function runIntegrityChecks(): Promise<IntegrityCheck[]> {
   const counts = await db().$queryRaw<{ position: number; violations: number }[]>(
     Prisma.join(
-      CHECKS.map(([, sql], position) => Prisma.sql`SELECT ${position}::int AS position, count(*)::int AS violations FROM (${sql}) v`),
+      CHECKS.map(
+        ([, sql], position) =>
+          Prisma.sql`SELECT ${position}::int AS position, count(*)::int AS violations FROM (${sql}) v`,
+      ),
       " UNION ALL ",
     ),
   );

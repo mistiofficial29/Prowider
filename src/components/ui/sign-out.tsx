@@ -21,8 +21,14 @@ export function SignOut() {
   }
   return (
     <div className="space-y-1">
-      <Button size="sm" variant="secondary" onClick={signOut} loading={busy}>Sign out</Button>
-      {error && <p role="alert" className="text-sm text-danger-ink">{error}</p>}
+      <Button size="sm" variant="secondary" onClick={signOut} loading={busy}>
+        Sign out
+      </Button>
+      {error && (
+        <p role="alert" className="text-sm text-danger-ink">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

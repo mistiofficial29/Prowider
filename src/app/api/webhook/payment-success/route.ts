@@ -13,7 +13,11 @@ export const POST = route(async (request) => {
 
   // Verify first: until this passes, the body is untrusted text.
   try {
-    verifyWebhook(rawBody, request.headers.get("x-webhook-signature"), request.headers.get("x-webhook-timestamp"));
+    verifyWebhook(
+      rawBody,
+      request.headers.get("x-webhook-signature"),
+      request.headers.get("x-webhook-timestamp"),
+    );
   } catch (error) {
     // Only rejected calls count towards a limit; a real gateway is never blocked.
     await enforceRateLimit(request, "webhook-rejected", 60, 60);
@@ -33,6 +37,10 @@ export const POST = route(async (request) => {
 
 async function rejected(error: unknown) {
   if (error instanceof AppError) {
-    await audit({ action: "INVALID_WEBHOOK_REJECTED", entityType: "webhook", details: { code: error.code, reason: error.message } });
+    await audit({
+      action: "INVALID_WEBHOOK_REJECTED",
+      entityType: "webhook",
+      details: { code: error.code, reason: error.message },
+    });
   }
 }

@@ -29,7 +29,10 @@ export async function seedDatabase(db: PrismaClient) {
         skipDuplicates: true,
       });
       const links = SERVICES.flatMap((serviceId) =>
-        [...RULES[serviceId].mandatory, ...RULES[serviceId].optional].map((providerId) => ({ serviceId, providerId })),
+        [...RULES[serviceId].mandatory, ...RULES[serviceId].optional].map((providerId) => ({
+          serviceId,
+          providerId,
+        })),
       );
       await tx.providerService.createMany({ data: links, skipDuplicates: true });
       await tx.allocationRule.createMany({

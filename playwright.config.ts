@@ -14,17 +14,17 @@ export default defineConfig({
   globalSetup: "./tests/e2e/setup.ts",
   use: {
     ...devices["Desktop Chrome"],
-    baseURL: `http://localhost:${port}`,
+    baseURL: `http://127.0.0.1:${port}`,
     trace: "retain-on-failure",
     // Optional: use an already installed Chromium instead of Playwright's download.
     launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined },
   },
   webServer: {
-    command: `npx next start -p ${port}`,
-    url: `http://localhost:${port}/test-tools`,
+    command: `npx next start -H 127.0.0.1 -p ${port}`,
+    url: `http://127.0.0.1:${port}/test-tools`,
     env: {
       DATABASE_URL: testDatabaseUrl(),
-      APP_URL: `http://localhost:${port}`,
+      APP_URL: `http://127.0.0.1:${port}`,
       PAYMENT_WEBHOOK_SECRET: "e2e-webhook-secret-0123456789abcdef",
       SESSION_SECRET: "e2e-session-secret-0123456789abcdef",
       TEST_TOOLS_PASSWORD: E2E_PASSWORD,

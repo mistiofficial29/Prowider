@@ -10,9 +10,11 @@ export const POST = route(async (request) => {
   requireEvaluator(request);
   const { scenario, providerId } = await readJson(request, paymentRunSchema);
   const session = request.cookies.get(SESSION_COOKIE)!.value;
-  const baseUrl = ownBaseUrl(request.url);
+  const baseUrl = ownBaseUrl();
   return ok(
     "Test finished",
-    scenario === "renew-all" ? await renewAllProviders(baseUrl, session) : await simulatePayment(baseUrl, providerId, scenario, session),
+    scenario === "renew-all"
+      ? await renewAllProviders(baseUrl, session)
+      : await simulatePayment(baseUrl, providerId, scenario, session),
   );
 });

@@ -20,13 +20,27 @@ function fail(error: AppError) {
   );
 }
 
-const UNAVAILABLE_CODES = new Set(["P1001", "P1002", "P1008", "P1017", "P2024", "P2028", "P2034", "ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "ENOTFOUND"]);
+const UNAVAILABLE_CODES = new Set([
+  "P1001",
+  "P1002",
+  "P1008",
+  "P1017",
+  "P2024",
+  "P2028",
+  "P2034",
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "ENOTFOUND",
+]);
 
 function isUnavailable(error: unknown) {
   const { code, message } = (error ?? {}) as { code?: string; message?: string };
   return (
     (code !== undefined && UNAVAILABLE_CODES.has(code)) ||
-    /ECONNREFUSED|ENOTFOUND|connection timeout|Connection terminated|Can't reach database/i.test(message ?? "")
+    /ECONNREFUSED|ENOTFOUND|connection timeout|Connection terminated|Can't reach database/i.test(
+      message ?? "",
+    )
   );
 }
 
@@ -41,8 +55,11 @@ export function route<Args extends unknown[]>(
       if (error instanceof AppError) return fail(error);
       if (error instanceof z.ZodError) {
         const fieldErrors: Record<string, string> = {};
-        for (const issue of error.issues) fieldErrors[issue.path.join(".") || "body"] ??= issue.message;
-        return fail(new AppError(400, "VALIDATION_ERROR", "Please check the submitted details", fieldErrors));
+        for (const issue of error.issues)
+          fieldErrors[issue.path.join(".") || "body"] ??= issue.message;
+        return fail(
+          new AppError(400, "VALIDATION_ERROR", "Please check the submitted details", fieldErrors),
+        );
       }
       log("error", "request_failed", {
         method: request.method,
@@ -50,7 +67,15 @@ export function route<Args extends unknown[]>(
         ...describeError(error),
       });
       return isUnavailable(error)
-        ? fail(new AppError(503, "SERVICE_UNAVAILABLE", "The service is temporarily unavailable. Please try again.", undefined, 5))
+        ? fail(
+            new AppError(
+              503,
+              "SERVICE_UNAVAILABLE",
+              "The service is temporarily unavailable. Please try again.",
+              undefined,
+              5,
+            ),
+          )
         : fail(new AppError(500, "INTERNAL_ERROR", "Something went wrong. Please try again."));
     }
   };
@@ -86,7 +111,10 @@ export function parseJson(raw: string): unknown {
   }
 }
 
-export async function readJson<T extends z.ZodType>(request: Request, schema: T): Promise<z.output<T>> {
+export async function readJson<T extends z.ZodType>(
+  request: Request,
+  schema: T,
+): Promise<z.output<T>> {
   return schema.parse(parseJson(await readRawBody(request)));
 }
 

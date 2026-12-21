@@ -14,10 +14,12 @@ export default async function HomePage() {
   return (
     <div className="grid items-start gap-12 py-4 lg:grid-cols-[5fr_6fr] lg:gap-16 lg:py-12">
       <div>
-        <h1 className="text-4xl leading-[1.1] font-semibold tracking-tight text-navy sm:text-5xl">Every enquiry goes to three providers.</h1>
+        <h1 className="text-4xl leading-[1.1] font-semibold tracking-tight text-navy sm:text-5xl">
+          Every enquiry goes to three providers.
+        </h1>
         <p className="mt-5 max-w-prose text-lg text-muted">
-          Prowider takes a customer&rsquo;s request and shares it at once with three providers who offer that service. Each provider
-          receives up to ten leads a month.
+          Prowider takes a customer&rsquo;s request and shares it at once with three providers who
+          offer that service. Each provider receives up to ten leads a month.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link href="/request-service" className={buttonClass("primary")}>
@@ -30,7 +32,10 @@ export default async function HomePage() {
       </div>
 
       {rules && (
-        <section aria-labelledby="rules" className="rounded-lg border border-line bg-white p-5 sm:p-7">
+        <section
+          aria-labelledby="rules"
+          className="rounded-lg border border-line bg-white p-5 sm:p-7"
+        >
           <h2 id="rules" className="text-lg font-semibold text-navy">
             Who receives each lead
           </h2>
@@ -65,7 +70,9 @@ export default async function HomePage() {
                           <span
                             className={`inline-block size-4 rounded-full border-2 border-primary align-middle sm:size-5 ${rule.isMandatory ? "bg-primary" : "bg-white"}`}
                           >
-                            <span className="sr-only">{rule.isMandatory ? "Always" : "Takes turns"}</span>
+                            <span className="sr-only">
+                              {rule.isMandatory ? "Always" : "Takes turns"}
+                            </span>
                           </span>
                         )}
                       </td>
@@ -80,7 +87,8 @@ export default async function HomePage() {
               <span className="size-3.5 rounded-full bg-primary" /> Receives every lead
             </span>
             <span className="flex items-center gap-2">
-              <span className="size-3.5 rounded-full border-2 border-primary" /> Takes turns for the remaining places
+              <span className="size-3.5 rounded-full border-2 border-primary" /> Takes turns for the
+              remaining places
             </span>
           </p>
         </section>

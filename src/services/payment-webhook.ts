@@ -53,7 +53,12 @@ export function processPaymentEvent(event: WebhookPayload): Promise<WebhookOutco
       select: { id: true },
     });
     if (!recorded) {
-      await auditInTx(tx, { action: "DUPLICATE_WEBHOOK_IGNORED", entityType: "payment", entityId: payment.id, details: { eventId: event.eventId } });
+      await auditInTx(tx, {
+        action: "DUPLICATE_WEBHOOK_IGNORED",
+        entityType: "payment",
+        entityId: payment.id,
+        details: { eventId: event.eventId },
+      });
       return { duplicate: true, outcome: "Event was already processed" };
     }
 
@@ -62,28 +67,53 @@ export function processPaymentEvent(event: WebhookPayload): Promise<WebhookOutco
         where: { id: recorded.id },
         data: { processingStatus: processed ? "PROCESSED" : "IGNORED", outcome },
       });
-      const action = !processed ? "DUPLICATE_WEBHOOK_IGNORED" : event.eventType === "payment.success" ? "PAYMENT_PROCESSED" : "PAYMENT_FAILED";
-      await auditInTx(tx, { action, entityType: "payment", entityId: payment.id, details: { eventId: event.eventId, outcome } });
+      const action = !processed
+        ? "DUPLICATE_WEBHOOK_IGNORED"
+        : event.eventType === "payment.success"
+          ? "PAYMENT_PROCESSED"
+          : "PAYMENT_FAILED";
+      await auditInTx(tx, {
+        action,
+        entityType: "payment",
+        entityId: payment.id,
+        details: { eventId: event.eventId, outcome },
+      });
       return { duplicate: !processed, outcome };
     };
 
     // SUCCESS is final: a repeat, or a late failure event, cannot change it.
-    if (payment.status === "SUCCESS") return finish(false, "Payment already succeeded; nothing changed");
+    if (payment.status === "SUCCESS")
+      return finish(false, "Payment already succeeded; nothing changed");
 
     if (event.eventType === "payment.failed") {
-      if (payment.status === "FAILED") return finish(false, "Payment already marked as failed; nothing changed");
-      await tx.payment.update({ where: { id: payment.id }, data: { status: "FAILED", processedAt: now } });
-      await tx.subscription.update({ where: { id: payment.subscriptionId }, data: { status: "FAILED" } });
+      if (payment.status === "FAILED")
+        return finish(false, "Payment already marked as failed; nothing changed");
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: { status: "FAILED", processedAt: now },
+      });
+      await tx.subscription.update({
+        where: { id: payment.subscriptionId },
+        data: { status: "FAILED" },
+      });
       return finish(true, "Payment failed; subscription not activated and quota unchanged");
     }
 
-    await tx.payment.update({ where: { id: payment.id }, data: { status: "SUCCESS", processedAt: now } });
+    await tx.payment.update({
+      where: { id: payment.id },
+      data: { status: "SUCCESS", processedAt: now },
+    });
     await activateSubscription(tx, provider, payment.subscriptionId, now);
     return finish(true, `Subscription activated; quota reset to ${provider.monthlyQuota}`);
   });
 }
 
-async function activateSubscription(tx: Tx, provider: LockedProvider, subscriptionId: string, now: Date) {
+async function activateSubscription(
+  tx: Tx,
+  provider: LockedProvider,
+  subscriptionId: string,
+  now: Date,
+) {
   // The new subscription replaces any current one (one ACTIVE row per provider).
   await tx.subscription.updateMany({
     where: { providerId: provider.id, status: "ACTIVE" },
@@ -93,6 +123,7 @@ async function activateSubscription(tx: Tx, provider: LockedProvider, subscripti
     where: { id: subscriptionId },
     data: { status: "ACTIVE", startsAt: now, expiresAt: addMonthsUtc(now, 1) },
   });
-  if (!provider.isActive) await tx.provider.update({ where: { id: provider.id }, data: { isActive: true } });
+  if (!provider.isActive)
+    await tx.provider.update({ where: { id: provider.id }, data: { isActive: true } });
   await startPaidPeriod(tx, provider, now);
 }

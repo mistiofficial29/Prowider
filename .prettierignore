@@ -1,0 +1,10 @@
+node_modules
+.next
+src/generated
+package-lock.json
+playwright-report
+test-results
+coverage
+.env
+*.tsbuildinfo
+docs/verification

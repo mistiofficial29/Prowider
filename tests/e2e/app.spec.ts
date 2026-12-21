@@ -7,7 +7,9 @@ async function fillForm(page: Page, name: string, mobile: string, service: strin
   await page.getByLabel("Mobile number").fill(mobile);
   await page.getByLabel("City").fill("Pune");
   await page.getByLabel("Service type").selectOption({ label: service });
-  await page.getByLabel("Description of requirement").fill("Synthetic request for the end-to-end test");
+  await page
+    .getByLabel("Description of requirement")
+    .fill("Synthetic request for the end-to-end test");
   await page.getByRole("button", { name: "Send enquiry" }).click();
 }
 
@@ -15,16 +17,24 @@ async function signIn(page: Page, path = "/test-tools") {
   await page.goto(path);
   await page.getByLabel("Evaluator password").fill(E2E_PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: path === "/dashboard" ? "Provider dashboard" : "Results" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: path === "/dashboard" ? "Provider dashboard" : "Results" }),
+  ).toBeVisible();
 }
 
-const card = (page: Page, id: number) => page.getByRole("article", { name: `Provider ${id}`, exact: true });
+const card = (page: Page, id: number) =>
+  page.getByRole("article", { name: `Provider ${id}`, exact: true });
 
 test("form shows inline errors and nothing is preselected", async ({ page }) => {
   await page.goto("/request-service");
   await expect(page.getByLabel("Service type")).toHaveValue("");
   await page.getByRole("button", { name: "Send enquiry" }).click();
-  for (const message of ["Customer name is required", "Mobile number is required", "City is required", "Select a service"]) {
+  for (const message of [
+    "Customer name is required",
+    "Mobile number is required",
+    "City is required",
+    "Select a service",
+  ]) {
     await expect(page.locator("main p", { hasText: message })).toBeVisible();
   }
   await expect(page.getByLabel("Customer name")).toBeFocused();
@@ -47,13 +57,17 @@ test("an open dashboard receives a new lead without a refresh", async ({ context
     await expect(card(dashboard, id)).toContainText("Live Update Demo");
   }
   await expect(card(dashboard, 4)).toContainText("10 leads left");
-  await expect(dashboard.getByRole("row", { name: /Live Update Demo/ })).toContainText("+91 98765 43210");
+  await expect(dashboard.getByRole("row", { name: /Live Update Demo/ })).toContainText(
+    "+91 98765 43210",
+  );
   expect(navigations).toBe(0);
 });
 
 test("a duplicate is explained and another service is accepted", async ({ page }) => {
   await fillForm(page, "Live Update Demo", "+91 98765-43210", "Service 1");
-  await expect(page.getByRole("alert").filter({ hasText: "already sent an enquiry" })).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "already sent an enquiry" }),
+  ).toBeVisible();
   await fillForm(page, "Live Update Demo", "9876543210", "Service 2");
   await expect(page.getByText("Your enquiry is with three providers")).toBeVisible();
 });
@@ -62,7 +76,13 @@ test("test tools need the password", async ({ page, request }) => {
   await page.goto("/test-tools");
   await expect(page.getByRole("button", { name: "Generate 20 leads at once" })).toHaveCount(0);
   expect((await request.get("/api/test-tools/state")).status()).toBe(401);
-  expect((await request.post("/api/test-tools/payments", { data: { scenario: "success", providerId: 1 } })).status()).toBe(401);
+  expect(
+    (
+      await request.post("/api/test-tools/payments", {
+        data: { scenario: "success", providerId: 1 },
+      })
+    ).status(),
+  ).toBe(401);
   await page.getByLabel("Evaluator password").fill("wrong-password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("Incorrect password")).toBeVisible();
@@ -87,7 +107,14 @@ test("every test tool runs and passes", async ({ page }) => {
   await run("Generate 20 leads at once", /Passed in/);
   await expect(latest).toContainText("20 of 20 were in flight together");
   await run("Submit 5 duplicates at once", /Passed in/);
-  for (const button of ["Failed payment", "Invalid signatures", "Successful payment", "Duplicate webhook", "10 webhooks at once", "Pay for all providers"]) {
+  for (const button of [
+    "Failed payment",
+    "Invalid signatures",
+    "Successful payment",
+    "Duplicate webhook",
+    "10 webhooks at once",
+    "Pay for all providers",
+  ]) {
     await run(button, /Passed in/);
   }
   await run("Fail notifications", /Passed in/);
@@ -138,7 +165,9 @@ for (const path of ["/", "/request-service", "/dashboard", "/test-tools"]) {
       if (path === "/test-tools" || path === "/dashboard") await signIn(page, path);
       else await page.goto(path);
       if (path === "/dashboard") await expect(page.getByRole("article")).toHaveCount(8);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      ).toBeLessThanOrEqual(0);
     });
   }
 }
@@ -166,6 +195,8 @@ for (const width of [360, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/dashboard");
     await expect(page.getByLabel("Evaluator password")).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
   });
 }

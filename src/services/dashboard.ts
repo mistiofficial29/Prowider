@@ -5,7 +5,10 @@ import type { LeadQuery } from "@/lib/validation";
 import { getServices } from "./catalog";
 import type { DashboardData, LeadPage, ProviderSummary, SubscriptionState } from "@/types/api";
 
-interface ProviderRow extends Omit<ProviderSummary, "periodEnd" | "subscriptionExpiresAt" | "remainingQuota"> {
+interface ProviderRow extends Omit<
+  ProviderSummary,
+  "periodEnd" | "subscriptionExpiresAt" | "remainingQuota"
+> {
   periodEnd: Date;
   subscriptionExpiresAt: Date | null;
   subscriptionStatus: SubscriptionState;
@@ -45,7 +48,10 @@ export async function getProviders(): Promise<ProviderSummary[]> {
     remainingQuota: row.quotaLimit - row.usedQuota,
     periodEnd: row.periodEnd.toISOString(),
     subscriptionExpiresAt: row.subscriptionExpiresAt?.toISOString() ?? null,
-    recentLeads: row.recentLeads.map((lead) => ({ ...lead, assignedAt: new Date(lead.assignedAt).toISOString() })),
+    recentLeads: row.recentLeads.map((lead) => ({
+      ...lead,
+      assignedAt: new Date(lead.assignedAt).toISOString(),
+    })),
   }));
 }
 
@@ -90,7 +96,9 @@ export async function getLeads(query: LeadQuery): Promise<LeadPage> {
       { city: { contains, mode: "insensitive" } },
     ];
     // Numbers are stored without spaces, so search the digits only.
-    const digits = /^[+\d\s().-]+$/.test(search) ? search.replace(/\D/g, "").replace(/^0+/, "") : "";
+    const digits = /^[+\d\s().-]+$/.test(search)
+      ? search.replace(/\D/g, "").replace(/^0+/, "")
+      : "";
     if (digits) where.OR.push({ mobileNumber: { contains: digits } });
   }
 
@@ -98,12 +106,18 @@ export async function getLeads(query: LeadQuery): Promise<LeadPage> {
     db().enquiry.count({ where }),
     db().enquiry.findMany({
       where,
-      orderBy: [status === "ALLOCATED" ? { allocatedAt: "desc" } : { createdAt: "desc" }, { id: "desc" }],
+      orderBy: [
+        status === "ALLOCATED" ? { allocatedAt: "desc" } : { createdAt: "desc" },
+        { id: "desc" },
+      ],
       skip: (page - 1) * pageSize,
       take: pageSize,
       include: {
         service: { select: { name: true } },
-        assignments: { select: { provider: { select: { id: true, name: true } } }, orderBy: { providerId: "asc" } },
+        assignments: {
+          select: { provider: { select: { id: true, name: true } } },
+          orderBy: { providerId: "asc" },
+        },
       },
     }),
   ]);

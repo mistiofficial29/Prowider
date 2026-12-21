@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
+import { Toast, type ToastMessage } from "@/components/ui/toast";
 import { SignOut } from "@/components/ui/sign-out";
 import { Button } from "@/components/ui/button";
 import { controlClass, Field } from "@/components/ui/field";
@@ -28,6 +29,8 @@ export function ToolPanel({ services }: { services: { id: number; name: string }
   const [providerId, setProviderId] = useState("1");
   const [running, setRunning] = useState<string | null>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const dismissToast = useCallback(() => setToast(null), []);
 
   const providers = useQuery({
     queryKey: ["tool-providers"],
@@ -46,15 +49,43 @@ export function ToolPanel({ services }: { services: { id: number; name: string }
   const oneService = service === "mixed" ? 1 : Number(service);
 
   async function run(tool: Tool) {
-    if ((tool.id === "toggle" || tool.id === "renew-all") && !window.confirm(`Run "${tool.label}"? This changes provider records in the evaluation database.`)) return;
+    if (
+      (tool.id === "toggle" || tool.id === "renew-all") &&
+      !window.confirm(
+        `Run "${tool.label}"? This changes provider records in the evaluation database.`,
+      )
+    )
+      return;
     setRunning(tool.id);
-    const add = (entry: Omit<LogEntry, "id" | "at">) => setLog((all) => [{ id: crypto.randomUUID(), at: new Date().toISOString(), ...entry }, ...all].slice(0, 30));
+    const add = (entry: Omit<LogEntry, "id" | "at">) =>
+      setLog((all) =>
+        [{ id: crypto.randomUUID(), at: new Date().toISOString(), ...entry }, ...all].slice(0, 30),
+      );
     try {
-      const { data, message } = await api<ToolResult>(`${BASE}/${tool.path}`, tool.method ?? "POST", tool.body);
-      if (data && "checks" in data) add({ title: data.title, result: data });
-      else add({ title: message });
+      const { data, message } = await api<ToolResult>(
+        `${BASE}/${tool.path}`,
+        tool.method ?? "POST",
+        tool.body,
+      );
+      if (data && "checks" in data) {
+        add({ title: data.title, result: data });
+        setToast({
+          text: `${data.title}: ${data.passed ? "checks passed" : "checks failed. See results."}`,
+          error: !data.passed,
+        });
+      } else {
+        add({ title: message });
+        setToast({ text: message });
+      }
     } catch (error) {
-      add({ title: tool.label, error: error instanceof Error ? error.message : "The test could not run" });
+      setToast({
+        text: error instanceof Error ? error.message : "The test could not run",
+        error: true,
+      });
+      add({
+        title: tool.label,
+        error: error instanceof Error ? error.message : "The test could not run",
+      });
     } finally {
       setRunning(null);
       void client.invalidateQueries({ queryKey: ["tool-providers"] });
@@ -63,13 +94,27 @@ export function ToolPanel({ services }: { services: { id: number; name: string }
   }
 
   const payment = (scenario: string, label: string, description: string): Tool => ({
-    id: scenario, label, description, path: "payments", body: { scenario, providerId: provider },
+    id: scenario,
+    label,
+    description,
+    path: "payments",
+    body: { scenario, providerId: provider },
   });
   const rows = (tools: Tool[]) =>
     tools.map((tool) => (
-      <li key={tool.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3.5">
+      <li
+        key={tool.id}
+        className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3.5"
+      >
         <p className="min-w-0 flex-1 basis-60 text-sm text-muted">{tool.description}</p>
-        <Button size="sm" variant="secondary" className="w-full sm:w-60" loading={running === tool.id} disabled={running !== null} onClick={() => run(tool)}>
+        <Button
+          size="sm"
+          variant="secondary"
+          className="w-full sm:w-60"
+          loading={running === tool.id}
+          disabled={running !== null}
+          onClick={() => run(tool)}
+        >
           {tool.label}
         </Button>
       </li>
@@ -77,11 +122,13 @@ export function ToolPanel({ services }: { services: { id: number; name: string }
 
   return (
     <div className="space-y-8">
+      <Toast message={toast} onDismiss={dismissToast} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight text-navy">Test tools</h1>
           <p className="mt-2 max-w-prose text-muted">
-            Each test calls the real API and checks the database afterwards. When quotas run out, pay for all providers to refill them.
+            Each test calls the real API and checks the database afterwards. When quotas run out,
+            pay for all providers to refill them.
           </p>
         </div>
         <SignOut />
@@ -94,7 +141,12 @@ export function ToolPanel({ services }: { services: { id: number; name: string }
             control={
               <Field id="tool-service" label="Service">
                 {(aria) => (
-                  <select {...aria} value={service} onChange={(e) => setService(e.target.value)} className={`${controlClass} h-10`}>
+                  <select
+                    {...aria}
+                    value={service}
+                    onChange={(e) => setService(e.target.value)}
+                    className={`${controlClass} h-10`}
+                  >
                     {services.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
@@ -107,31 +159,96 @@ export function ToolPanel({ services }: { services: { id: number; name: string }
             }
           >
             {rows([
-              { id: "lead-1", label: "Generate 1 lead", description: "Sends one enquiry with made-up customer details.", path: "leads", body: { count: 1, service: leadService } },
-              { id: "different", label: "Same mobile, 3 services", description: "One mobile number may ask for each service once, so all three are accepted.", path: "duplicates", body: { mode: "different-services" } },
+              {
+                id: "lead-1",
+                label: "Generate 1 lead",
+                description: "Sends one enquiry with made-up customer details.",
+                path: "leads",
+                body: { count: 1, service: leadService },
+              },
+              {
+                id: "different",
+                label: "Same mobile, 3 services",
+                description:
+                  "One mobile number may ask for each service once, so all three are accepted.",
+                path: "duplicates",
+                body: { mode: "different-services" },
+              },
             ])}
           </Section>
 
-          <Section title="Concurrency testing" note={`Uses the service chosen above. Requests overlap; they are not sent one by one.`}>
+          <Section
+            title="Concurrency testing"
+            note={`Uses the service chosen above. Requests overlap; they are not sent one by one.`}
+          >
             {rows([
-              { id: "lead-10", label: "Generate 10 leads at once", description: "Ten different customers in the same moment.", path: "leads", body: { count: 10, service: leadService } },
-              { id: "lead-20", label: "Generate 20 leads at once", description: "Leads beyond a required provider's quota become pending. That is correct.", path: "leads", body: { count: 20, service: leadService } },
-              { id: "same", label: "Submit 5 duplicates at once", description: "Five identical enquiries: one is accepted and four are rejected.", path: "duplicates", body: { mode: "same-service", serviceId: oneService } },
+              {
+                id: "lead-10",
+                label: "Generate 10 leads at once",
+                description: "Ten different customers in the same moment.",
+                path: "leads",
+                body: { count: 10, service: leadService },
+              },
+              {
+                id: "lead-20",
+                label: "Generate 20 leads at once",
+                description:
+                  "Leads beyond a required provider's quota become pending. That is correct.",
+                path: "leads",
+                body: { count: 20, service: leadService },
+              },
+              {
+                id: "same",
+                label: "Submit 5 duplicates at once",
+                description: "Five identical enquiries: one is accepted and four are rejected.",
+                path: "duplicates",
+                body: { mode: "same-service", serviceId: oneService },
+              },
             ])}
           </Section>
 
           <Section
             title="Payment simulation"
-            control={<ProviderSelect providers={providers.data ?? []} value={providerId} onChange={setProviderId} />}
+            control={
+              <ProviderSelect
+                providers={providers.data ?? []}
+                value={providerId}
+                onChange={setProviderId}
+              />
+            }
             note="Webhooks are signed on the server and sent to the real endpoint."
           >
             {rows([
-              payment("success", "Successful payment", "Activates the subscription and resets the quota to 10."),
-              payment("failed", "Failed payment", "Records the failure. Subscription and quota stay as they were."),
-              payment("duplicate", "Duplicate webhook", "Repeats the event, then sends a new event for the same payment. One reset only."),
-              payment("concurrent-duplicate", "10 webhooks at once", "Ten identical deliveries in the same moment. One reset only."),
-              payment("invalid-signature", "Invalid signatures", "Wrong secret, no signature, changed body and expired time. All rejected."),
-              payment("renew-all", "Pay for all providers", "A successful payment for all eight, which refills every quota."),
+              payment(
+                "success",
+                "Successful payment",
+                "Activates the subscription and resets the quota to 10.",
+              ),
+              payment(
+                "failed",
+                "Failed payment",
+                "Records the failure. Subscription and quota stay as they were.",
+              ),
+              payment(
+                "duplicate",
+                "Duplicate webhook",
+                "Repeats the event, then sends a new event for the same payment. One reset only.",
+              ),
+              payment(
+                "concurrent-duplicate",
+                "10 webhooks at once",
+                "Ten identical deliveries in the same moment. One reset only.",
+              ),
+              payment(
+                "invalid-signature",
+                "Invalid signatures",
+                "Wrong secret, no signature, changed body and expired time. All rejected.",
+              ),
+              payment(
+                "renew-all",
+                "Pay for all providers",
+                "A successful payment for all eight, which refills every quota.",
+              ),
             ])}
           </Section>
 
@@ -139,8 +256,12 @@ export function ToolPanel({ services }: { services: { id: number; name: string }
             {rows([
               {
                 id: "toggle",
-                label: selected?.isActive === false ? `Activate ${selected.name}` : `Deactivate ${selected?.name ?? "provider"}`,
-                description: "An inactive provider receives no new leads. If it is a required provider, leads wait.",
+                label:
+                  selected?.isActive === false
+                    ? `Activate ${selected.name}`
+                    : `Deactivate ${selected?.name ?? "provider"}`,
+                description:
+                  "An inactive provider receives no new leads. If it is a required provider, leads wait.",
                 method: "PATCH",
                 path: "providers",
                 body: { providerId: provider, isActive: selected?.isActive === false },
@@ -150,14 +271,41 @@ export function ToolPanel({ services }: { services: { id: number; name: string }
 
           <Section title="Error recovery">
             {rows([
-              { id: "notify-fail", label: "Fail notifications", description: "Allocates a lead whose emails fail once. The lead and its providers are kept.", path: "notifications", body: { serviceId: oneService } },
-              { id: "notify-retry", label: "Retry notifications", description: "Sends failed emails again without new assignments or quota use.", method: "PUT", path: "notifications" },
-              { id: "pending-retry", label: "Retry pending leads", description: "Tries waiting leads again, oldest first, under the same rules.", path: "pending" },
+              {
+                id: "notify-fail",
+                label: "Fail notifications",
+                description:
+                  "Allocates a lead whose emails fail once. The lead and its providers are kept.",
+                path: "notifications",
+                body: { serviceId: oneService },
+              },
+              {
+                id: "notify-retry",
+                label: "Retry notifications",
+                description: "Sends failed emails again without new assignments or quota use.",
+                method: "PUT",
+                path: "notifications",
+              },
+              {
+                id: "pending-retry",
+                label: "Retry pending leads",
+                description: "Tries waiting leads again, oldest first, under the same rules.",
+                path: "pending",
+              },
             ])}
           </Section>
 
           <Section title="Database integrity">
-            {rows([{ id: "integrity", label: "Run integrity checks", description: "Looks for duplicates, partial allocations and quota errors in all stored data.", method: "GET", path: "integrity" }])}
+            {rows([
+              {
+                id: "integrity",
+                label: "Run integrity checks",
+                description:
+                  "Looks for duplicates, partial allocations and quota errors in all stored data.",
+                method: "GET",
+                path: "integrity",
+              },
+            ])}
           </Section>
         </div>
 
@@ -165,14 +313,33 @@ export function ToolPanel({ services }: { services: { id: number; name: string }
       </div>
 
       {(providers.isError || state.isError) && (
-        <ErrorNotice onRetry={() => { void providers.refetch(); void state.refetch(); }}>The current state could not be loaded.</ErrorNotice>
+        <ErrorNotice
+          onRetry={() => {
+            void providers.refetch();
+            void state.refetch();
+          }}
+        >
+          The current state could not be loaded.
+        </ErrorNotice>
       )}
-      {providers.data && state.data && <StatePanels providers={providers.data} state={state.data} />}
+      {providers.data && state.data && (
+        <StatePanels providers={providers.data} state={state.data} />
+      )}
     </div>
   );
 }
 
-function Section({ title, note, control, children }: { title: string; note?: string; control?: ReactNode; children: ReactNode }) {
+function Section({
+  title,
+  note,
+  control,
+  children,
+}: {
+  title: string;
+  note?: string;
+  control?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="rounded-lg border border-line bg-white px-5 pt-5 pb-2">
       <div className="flex flex-wrap items-end justify-between gap-4 pb-3">
@@ -187,11 +354,24 @@ function Section({ title, note, control, children }: { title: string; note?: str
   );
 }
 
-function ProviderSelect({ providers, value, onChange }: { providers: ProviderSummary[]; value: string; onChange: (id: string) => void }) {
+function ProviderSelect({
+  providers,
+  value,
+  onChange,
+}: {
+  providers: ProviderSummary[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
   return (
     <Field id="tool-provider" label="Provider">
       {(aria) => (
-        <select {...aria} value={value} onChange={(e) => onChange(e.target.value)} className={`${controlClass} h-10`}>
+        <select
+          {...aria}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className={`${controlClass} h-10`}
+        >
           {providers.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}

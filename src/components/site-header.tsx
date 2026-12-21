@@ -28,7 +28,9 @@ export function SiteHeader() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={`flex items-center gap-2 border-b-2 px-3 py-4 text-sm font-medium ${
-                  active ? "border-primary text-white" : "border-transparent text-slate-300 hover:text-white"
+                  active
+                    ? "border-primary text-white"
+                    : "border-transparent text-slate-300 hover:text-white"
                 }`}
               >
                 <Icon className="size-4" aria-hidden="true" />

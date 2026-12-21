@@ -90,7 +90,14 @@ export const duplicateRunSchema = z.object({
   serviceId: id.default(1),
 });
 export const paymentRunSchema = z.object({
-  scenario: z.enum(["success", "failed", "duplicate", "concurrent-duplicate", "invalid-signature", "renew-all"]),
+  scenario: z.enum([
+    "success",
+    "failed",
+    "duplicate",
+    "concurrent-duplicate",
+    "invalid-signature",
+    "renew-all",
+  ]),
   providerId: id,
 });
 export const providerStatusSchema = z.object({ providerId: id, isActive: z.boolean() });

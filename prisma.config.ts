@@ -6,6 +6,6 @@ import { defineConfig } from "prisma/config";
 // here so that `prisma generate` works in builds that have no database access.
 export default defineConfig({
   schema: "prisma/schema.prisma",
-  migrations: { path: "prisma/migrations", seed: "tsx prisma/seed.ts" },
+  migrations: { path: "prisma/migrations", seed: "node --import tsx prisma/seed.ts" },
   datasource: { url: process.env.DIRECT_URL || process.env.DATABASE_URL || "" },
 });

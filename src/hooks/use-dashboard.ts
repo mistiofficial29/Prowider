@@ -9,7 +9,11 @@ import type { DashboardData, LeadPage } from "@/types/api";
 const polling = { refetchInterval: 2500, refetchIntervalInBackground: true } as const;
 
 export const useDashboard = () =>
-  useQuery({ queryKey: ["dashboard"], queryFn: async () => (await api<DashboardData>("/api/dashboard")).data, ...polling });
+  useQuery({
+    queryKey: ["dashboard"],
+    queryFn: async () => (await api<DashboardData>("/api/dashboard")).data,
+    ...polling,
+  });
 
 export interface LeadFilters {
   status: "ALLOCATED" | "PENDING";
@@ -21,7 +25,9 @@ export interface LeadFilters {
 }
 
 export function useLeads(filters: LeadFilters) {
-  const query = new URLSearchParams(Object.entries(filters).map(([key, value]) => [key, String(value)]));
+  const query = new URLSearchParams(
+    Object.entries(filters).map(([key, value]) => [key, String(value)]),
+  );
   return useQuery({
     queryKey: ["leads", filters],
     queryFn: async () => (await api<LeadPage>(`/api/leads?${query}`)).data,

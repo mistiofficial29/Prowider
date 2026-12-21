@@ -8,5 +8,15 @@ export function log(level: Level, event: string, fields: Record<string, unknown>
 export function describeError(error: unknown) {
   if (!(error instanceof Error)) return { error: "Unknown error" };
   const code = (error as { code?: unknown }).code;
-  return { error: error.name, code: typeof code === "string" ? code : undefined, stack: error.stack };
+  return {
+    error: error.name,
+    code: typeof code === "string" ? code : undefined,
+    stack:
+      process.env.NODE_ENV === "development"
+        ? error.stack
+            ?.split("\n")
+            .filter((line) => line.trimStart().startsWith("at "))
+            .join("\n")
+        : undefined,
+  };
 }

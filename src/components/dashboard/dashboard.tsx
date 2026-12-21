@@ -30,15 +30,21 @@ export function Dashboard() {
         <SignOut />
         {dataUpdatedAt > 0 && (
           <p className="flex items-center gap-2 text-sm text-muted tabular-nums">
-            <span className={`size-2 rounded-full ${isError ? "bg-danger" : "bg-success"}`} aria-hidden="true" />
-            {isError ? "Not updating since" : "Updates automatically, last at"} {formatTime(dataUpdatedAt)}
+            <span
+              className={`size-2 rounded-full ${isError ? "bg-danger" : "bg-success"}`}
+              aria-hidden="true"
+            />
+            {isError ? "Not updating since" : "Updates automatically, last at"}{" "}
+            {formatTime(dataUpdatedAt)}
           </p>
         )}
       </div>
 
       {isError && (
         <ErrorNotice onRetry={() => refetch()}>
-          {data ? "The latest update failed, so these figures may be out of date." : "The dashboard could not be loaded."}
+          {data
+            ? "The latest update failed, so these figures may be out of date."
+            : "The dashboard could not be loaded."}
         </ErrorNotice>
       )}
 
@@ -51,7 +57,12 @@ export function Dashboard() {
             </h2>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {data.providers.map((provider) => (
-                <ProviderCard key={provider.id} provider={provider} refreshedAt={dataUpdatedAt} onShowLeads={() => showLeads(provider.id)} />
+                <ProviderCard
+                  key={provider.id}
+                  provider={provider}
+                  refreshedAt={dataUpdatedAt}
+                  onShowLeads={() => showLeads(provider.id)}
+                />
               ))}
             </div>
           </section>
@@ -69,8 +80,18 @@ export function Dashboard() {
         )
       )}
 
-      <section ref={leadsRef} tabIndex={-1} aria-labelledby="leads-heading" className="scroll-mt-4 outline-none">
-        <LeadsTable services={data?.services ?? []} providers={data?.providers ?? []} providerId={providerId} onProviderChange={setProviderId} />
+      <section
+        ref={leadsRef}
+        tabIndex={-1}
+        aria-labelledby="leads-heading"
+        className="scroll-mt-4 outline-none"
+      >
+        <LeadsTable
+          services={data?.services ?? []}
+          providers={data?.providers ?? []}
+          providerId={providerId}
+          onProviderChange={setProviderId}
+        />
       </section>
     </div>
   );

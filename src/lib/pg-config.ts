@@ -4,8 +4,8 @@ import type { PoolConfig } from "pg";
  * Builds the pg connection settings from a connection string.
  *
  * Remote databases always use TLS. Supabase signs its certificates with its own
- * CA, so set DATABASE_CA_CERT (PEM text) to verify the server certificate. Without
- * it the connection is still encrypted, but the certificate is not verified.
+ * CA, so set DATABASE_CA_CERT (PEM text) when system trust does not recognize it.
+ * Never bypass certificate verification for remote traffic.
  */
 export function pgConfig(connectionString: string, max = 5): PoolConfig {
   const url = new URL(connectionString);
@@ -19,6 +19,6 @@ export function pgConfig(connectionString: string, max = 5): PoolConfig {
     max,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 15_000,
-    ssl: isLocal ? undefined : ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: false },
+    ssl: isLocal ? undefined : ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: true },
   };
 }

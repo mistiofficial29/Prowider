@@ -12,7 +12,12 @@ const keyFor = (scope: string, request: Request) =>
  * Fixed-window limiter. The counter lives in PostgreSQL and is updated by one
  * atomic statement, so the limit is shared by all serverless instances.
  */
-export async function enforceRateLimit(request: Request, scope: string, limit: number, windowSeconds: number) {
+export async function enforceRateLimit(
+  request: Request,
+  scope: string,
+  limit: number,
+  windowSeconds: number,
+) {
   const key = keyFor(scope, request);
   const [row] = await db().$queryRaw<{ count: number; retry_after: number }[]>`
     INSERT INTO rate_limit AS r (key, window_start, count) VALUES (${key}, now(), 1)
@@ -21,7 +26,13 @@ export async function enforceRateLimit(request: Request, scope: string, limit: n
       window_start = CASE WHEN r.window_start <= now() - make_interval(secs => ${windowSeconds}::int) THEN now() ELSE r.window_start END
     RETURNING count, ceil(extract(epoch FROM window_start) + ${windowSeconds}::int - extract(epoch FROM now()))::int AS retry_after`;
   if (row.count > limit) {
-    throw new AppError(429, "RATE_LIMITED", "Too many requests. Please try again shortly.", undefined, Math.max(1, row.retry_after));
+    throw new AppError(
+      429,
+      "RATE_LIMITED",
+      "Too many requests. Please try again shortly.",
+      undefined,
+      Math.max(1, row.retry_after),
+    );
   }
 }
 

@@ -17,9 +17,24 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
 }
 
-export function Button({ variant, size, loading, disabled, className = "", children, type = "button", ...props }: Props) {
+export function Button({
+  variant,
+  size,
+  loading,
+  disabled,
+  className = "",
+  children,
+  type = "button",
+  ...props
+}: Props) {
   return (
-    <button {...props} type={type} disabled={disabled || loading} aria-busy={loading} className={`${buttonClass(variant, size)} ${className}`}>
+    <button
+      {...props}
+      type={type}
+      disabled={disabled || loading}
+      aria-busy={loading}
+      className={`${buttonClass(variant, size)} ${className}`}
+    >
       {loading && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
       {children}
     </button>

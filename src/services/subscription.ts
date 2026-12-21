@@ -27,19 +27,32 @@ export function requestSubscription(providerId: number): Promise<PendingPayment>
   return inTransaction(async (tx) => {
     const [provider] = await lockProviders(tx, [providerId]);
     if (!provider) throw new AppError(404, "NOT_FOUND", "Provider not found");
-    const base = { providerId, providerName: provider.name, amount, currency, status: "PENDING" as const };
+    const base = {
+      providerId,
+      providerName: provider.name,
+      amount,
+      currency,
+      status: "PENDING" as const,
+    };
 
     const open = await tx.payment.findFirst({
       where: { providerId, status: "PENDING", amount, currency },
       orderBy: { createdAt: "desc" },
     });
     if (open) {
-      return { ...base, externalPaymentId: open.externalPaymentId, subscriptionId: open.subscriptionId, reused: true };
+      return {
+        ...base,
+        externalPaymentId: open.externalPaymentId,
+        subscriptionId: open.subscriptionId,
+        reused: true,
+      };
     }
 
     const subscription = await tx.subscription.create({ data: { providerId } });
     const externalPaymentId = `pay_${randomUUID().replaceAll("-", "")}`;
-    await tx.payment.create({ data: { providerId, subscriptionId: subscription.id, externalPaymentId, amount, currency } });
+    await tx.payment.create({
+      data: { providerId, subscriptionId: subscription.id, externalPaymentId, amount, currency },
+    });
     return { ...base, externalPaymentId, subscriptionId: subscription.id, reused: false };
   });
 }
@@ -51,7 +64,12 @@ export function setProviderActive(providerId: number, isActive: boolean) {
     if (!provider) throw new AppError(404, "NOT_FOUND", "Provider not found");
     if (provider.isActive !== isActive) {
       await tx.provider.update({ where: { id: providerId }, data: { isActive } });
-      await auditInTx(tx, { action: "PROVIDER_STATUS_CHANGED", entityType: "provider", entityId: String(providerId), details: { isActive } });
+      await auditInTx(tx, {
+        action: "PROVIDER_STATUS_CHANGED",
+        entityType: "provider",
+        entityId: String(providerId),
+        details: { isActive },
+      });
     }
     return { id: provider.id, name: provider.name, isActive };
   });

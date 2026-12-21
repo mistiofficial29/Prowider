@@ -19,14 +19,20 @@ export type Decision =
 const eligible = (c: Candidate) => c.isActive && c.remainingQuota > 0;
 
 /** `candidates` must be in rotation order. `nextIndex` is the saved cursor. */
-export function decideAllocation(serviceName: string, candidates: Candidate[], nextIndex: number): Decision {
+export function decideAllocation(
+  serviceName: string,
+  candidates: Candidate[],
+  nextIndex: number,
+): Decision {
   const mandatory = candidates.filter((c) => c.isMandatory);
   const optional = candidates.filter((c) => !c.isMandatory);
 
   // A mandatory provider is never substituted: the lead waits instead.
   const blockers = mandatory
     .filter((c) => !eligible(c))
-    .map((c) => (c.isActive ? `${c.name} has exhausted its monthly quota.` : `${c.name} is inactive.`));
+    .map((c) =>
+      c.isActive ? `${c.name} has exhausted its monthly quota.` : `${c.name} is inactive.`,
+    );
   if (blockers.length > 0) return { allocated: false, reason: blockers.join(" ") };
 
   const needed = PROVIDERS_PER_LEAD - mandatory.length;
@@ -44,5 +50,9 @@ export function decideAllocation(serviceName: string, candidates: Candidate[], n
   if (mandatory.length === 0 || chosen.length !== needed) {
     return { allocated: false, reason: `Insufficient eligible providers for ${serviceName}.` };
   }
-  return { allocated: true, providerIds: [...mandatory.map((c) => c.providerId), ...chosen], nextIndex: cursor };
+  return {
+    allocated: true,
+    providerIds: [...mandatory.map((c) => c.providerId), ...chosen],
+    nextIndex: cursor,
+  };
 }

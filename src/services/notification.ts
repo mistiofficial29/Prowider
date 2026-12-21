@@ -25,8 +25,13 @@ export interface NotificationAdapter {
 export const simulatedEmailAdapter: NotificationAdapter = {
   name: "simulated-email",
   async send(n) {
-    if (n.attempt <= n.simulatedFailures) throw new Error("Simulated email failure: provider mailbox unavailable");
-    log("info", "simulated_email_sent", { notificationId: n.notificationId, enquiryId: n.enquiryId, providerId: n.providerId });
+    if (n.attempt <= n.simulatedFailures)
+      throw new Error("Simulated email failure: provider mailbox unavailable");
+    log("info", "simulated_email_sent", {
+      notificationId: n.notificationId,
+      enquiryId: n.enquiryId,
+      providerId: n.providerId,
+    });
   },
 };
 
@@ -70,7 +75,9 @@ interface Claimed extends Omit<OutgoingNotification, "attempt"> {
  * its server died becomes claimable again after the timeout.
  */
 function claim({ enquiryId, limit = 25, includeAllFailed = false }: DispatchOptions) {
-  const failed = includeAllFailed ? Prisma.sql`n.status = 'FAILED'` : Prisma.sql`(n.status = 'FAILED' AND n.next_retry_at <= now())`;
+  const failed = includeAllFailed
+    ? Prisma.sql`n.status = 'FAILED'`
+    : Prisma.sql`(n.status = 'FAILED' AND n.next_retry_at <= now())`;
   const scope = enquiryId ? Prisma.sql`AND a.enquiry_id = ${enquiryId}::uuid` : Prisma.empty;
   return db().$queryRaw<Claimed[]>`
     WITH due AS (
@@ -93,14 +100,20 @@ function claim({ enquiryId, limit = 25, includeAllFailed = false }: DispatchOpti
  * Delivers outstanding notifications. It only ever touches notification rows, so
  * it cannot create assignments or use quota. Delivery is at-least-once.
  */
-export async function dispatchNotifications(options: DispatchOptions = {}, adapter = configuredAdapter()): Promise<DispatchResult> {
+export async function dispatchNotifications(
+  options: DispatchOptions = {},
+  adapter = configuredAdapter(),
+): Promise<DispatchResult> {
   const claimed = await claim(options);
   const delivered = await Promise.all(claimed.map((row) => deliver(row, adapter)));
   const sent = delivered.filter(Boolean).length;
   return { claimed: claimed.length, sent, failed: claimed.length - sent };
 }
 
-async function deliver({ attempts: attempt, ...row }: Claimed, adapter: NotificationAdapter): Promise<boolean> {
+async function deliver(
+  { attempts: attempt, ...row }: Claimed,
+  adapter: NotificationAdapter,
+): Promise<boolean> {
   // Matching on `attempts` stops a slow worker overwriting a newer claim.
   const mine = { id: row.notificationId, status: "PROCESSING" as const, attempts: attempt };
   const entity = { entityType: "notification", entityId: row.notificationId };
@@ -113,12 +126,19 @@ async function deliver({ attempts: attempt, ...row }: Claimed, adapter: Notifica
     const delay = nextRetryDelaySeconds(attempt);
     await db().notification.updateMany({
       where: mine,
-      data: { status: "FAILED", lastError: message, nextRetryAt: delay === null ? null : new Date(Date.now() + delay * 1000) },
+      data: {
+        status: "FAILED",
+        lastError: message,
+        nextRetryAt: delay === null ? null : new Date(Date.now() + delay * 1000),
+      },
     });
     await audit({ action: "NOTIFICATION_FAILED", ...entity, details: { attempt, error: message } });
     return false;
   }
-  await db().notification.updateMany({ where: mine, data: { status: "SENT", sentAt: new Date(), lastError: null } });
+  await db().notification.updateMany({
+    where: mine,
+    data: { status: "SENT", sentAt: new Date(), lastError: null },
+  });
   return true;
 }
 

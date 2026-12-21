@@ -27,7 +27,12 @@ export interface ProviderSummary {
   subscriptionStatus: SubscriptionState;
   subscriptionExpiresAt: string | null;
   renewalPending: boolean;
-  recentLeads: { enquiryId: string; customerName: string; serviceName: string; assignedAt: string }[];
+  recentLeads: {
+    enquiryId: string;
+    customerName: string;
+    serviceName: string;
+    assignedAt: string;
+  }[];
 }
 
 export interface DashboardData {

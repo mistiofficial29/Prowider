@@ -1,21 +1,37 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
-import { requestSubscription, setProviderActive, type PendingPayment } from "@/services/subscription";
+import {
+  requestSubscription,
+  setProviderActive,
+  type PendingPayment,
+} from "@/services/subscription";
 import { currentQuota, expectIntegrity, resetDatabase, sendWebhook, submit } from "../helpers/db";
 
 beforeEach(resetDatabase);
 
 const event = (p: PendingPayment, eventId: string, eventType = "payment.success", extra = {}) => ({
-  eventId, eventType, paymentId: p.externalPaymentId, amount: p.amount, currency: p.currency, ...extra,
+  eventId,
+  eventType,
+  paymentId: p.externalPaymentId,
+  amount: p.amount,
+  currency: p.currency,
+  ...extra,
 });
-const payment = (p: PendingPayment) => db().payment.findUniqueOrThrow({ where: { externalPaymentId: p.externalPaymentId }, include: { subscription: true } });
+const payment = (p: PendingPayment) =>
+  db().payment.findUniqueOrThrow({
+    where: { externalPaymentId: p.externalPaymentId },
+    include: { subscription: true },
+  });
 const periods = (providerId: number) => db().providerQuotaPeriod.count({ where: { providerId } });
 
 describe("subscribe", () => {
   it("creates only pending records at the server's price", async () => {
     const p = await requestSubscription(1);
     expect(p).toMatchObject({ amount: 99900, currency: "INR", status: "PENDING", reused: false });
-    expect(await payment(p)).toMatchObject({ status: "PENDING", subscription: { status: "PENDING" } });
+    expect(await payment(p)).toMatchObject({
+      status: "PENDING",
+      subscription: { status: "PENDING" },
+    });
     expect(await periods(1)).toBe(1);
   });
   it("reuses an unpaid request, even when clicked twice at once", async () => {
@@ -35,7 +51,10 @@ describe("successful payment", () => {
     const p = await requestSubscription(1);
     const response = await sendWebhook(event(p, "evt_1"));
     expect(response.status).toBe(200);
-    expect(await payment(p)).toMatchObject({ status: "SUCCESS", subscription: { status: "ACTIVE" } });
+    expect(await payment(p)).toMatchObject({
+      status: "SUCCESS",
+      subscription: { status: "ACTIVE" },
+    });
     expect(await currentQuota(1)).toMatchObject({ usedQuota: 0, quotaLimit: 10 });
     expect((await db().provider.findUniqueOrThrow({ where: { id: 1 } })).isActive).toBe(true);
     expect(await db().leadAssignment.count({ where: { providerId: 1 } })).toBe(10);
@@ -53,12 +72,22 @@ describe("successful payment", () => {
     }
     expect((await currentQuota(1)).usedQuota).toBe(1);
     expect(await periods(1)).toBe(2);
-    expect((await db().paymentEvent.findMany({ orderBy: { createdAt: "asc" } })).map((e) => [e.externalEventId, e.processingStatus])).toEqual([["evt_1", "PROCESSED"], ["evt_2", "IGNORED"]]);
+    expect(
+      (await db().paymentEvent.findMany({ orderBy: { createdAt: "asc" } })).map((e) => [
+        e.externalEventId,
+        e.processingStatus,
+      ]),
+    ).toEqual([
+      ["evt_1", "PROCESSED"],
+      ["evt_2", "IGNORED"],
+    ]);
   });
 
   it("processes 20 simultaneous deliveries once", async () => {
     const p = await requestSubscription(1);
-    const responses = await Promise.all(Array.from({ length: 20 }, (_, i) => sendWebhook(event(p, i < 10 ? "evt_same" : `evt_${i}`))));
+    const responses = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => sendWebhook(event(p, i < 10 ? "evt_same" : `evt_${i}`))),
+    );
     expect(responses.every((r) => r.status === 200)).toBe(true);
     const bodies = await Promise.all(responses.map((r) => r.json()));
     expect(bodies.filter((b) => !b.data.duplicate)).toHaveLength(1);
@@ -74,8 +103,14 @@ describe("failed payment", () => {
     await submit(1);
     const renewal = await requestSubscription(1);
     await sendWebhook(event(renewal, "evt_2", "payment.failed"));
-    expect(await payment(renewal)).toMatchObject({ status: "FAILED", subscription: { status: "FAILED" } });
-    expect(await payment(paid)).toMatchObject({ status: "SUCCESS", subscription: { status: "ACTIVE" } });
+    expect(await payment(renewal)).toMatchObject({
+      status: "FAILED",
+      subscription: { status: "FAILED" },
+    });
+    expect(await payment(paid)).toMatchObject({
+      status: "SUCCESS",
+      subscription: { status: "ACTIVE" },
+    });
     expect((await currentQuota(1)).usedQuota).toBe(1);
     expect(await periods(1)).toBe(2);
   });
@@ -88,7 +123,10 @@ describe("failed payment", () => {
     const p = await requestSubscription(1);
     await sendWebhook(event(p, "evt_1"));
     expect((await sendWebhook(event(p, "evt_late", "payment.failed"))).status).toBe(200);
-    expect(await payment(p)).toMatchObject({ status: "SUCCESS", subscription: { status: "ACTIVE" } });
+    expect(await payment(p)).toMatchObject({
+      status: "SUCCESS",
+      subscription: { status: "ACTIVE" },
+    });
   });
 });
 

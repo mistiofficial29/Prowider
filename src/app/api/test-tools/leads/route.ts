@@ -9,5 +9,5 @@ export const maxDuration = 60;
 export const POST = route(async (request) => {
   requireEvaluator(request);
   const { count, service } = await readJson(request, leadRunSchema);
-  return ok("Test finished", await generateLeads(ownBaseUrl(request.url), count, service));
+  return ok("Test finished", await generateLeads(ownBaseUrl(), count, service));
 });

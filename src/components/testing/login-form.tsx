@@ -32,9 +32,15 @@ export function LoginForm({ destination }: { destination: string }) {
           <ShieldCheck className="size-6" aria-hidden="true" />
         </div>
         <h1 className="text-3xl font-semibold tracking-tight text-navy">Evaluator sign in</h1>
-        <p className="mt-2 text-muted">Sign in to access {destination.toLowerCase()} securely. Customer enquiries remain public.</p>
+        <p className="mt-2 text-muted">
+          Sign in to access {destination.toLowerCase()} securely. Customer enquiries remain public.
+        </p>
       </div>
-      <form onSubmit={submit} noValidate className="space-y-5 rounded-lg border border-line bg-white p-6">
+      <form
+        onSubmit={submit}
+        noValidate
+        className="space-y-5 rounded-lg border border-line bg-white p-6"
+      >
         <Field id="password" label="Evaluator password" error={error}>
           {(aria) => (
             <input

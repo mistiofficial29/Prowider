@@ -11,7 +11,9 @@ export default async function setup() {
   try {
     await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
     const root = path.resolve("prisma/migrations");
-    for (const name of readdirSync(root).filter((n) => /^\d/.test(n)).sort()) {
+    for (const name of readdirSync(root)
+      .filter((n) => /^\d/.test(n))
+      .sort()) {
       await client.query(readFileSync(path.join(root, name, "migration.sql"), "utf8"));
     }
   } finally {

@@ -33,7 +33,10 @@ export function lockProviders(tx: Tx, providerIds: number[]) {
 export function nextPeriod(previousEnd: Date, now: Date) {
   let months = 1;
   while (addMonthsUtc(previousEnd, months) <= now) months++;
-  return { periodStart: addMonthsUtc(previousEnd, months - 1), periodEnd: addMonthsUtc(previousEnd, months) };
+  return {
+    periodStart: addMonthsUtc(previousEnd, months - 1),
+    periodEnd: addMonthsUtc(previousEnd, months),
+  };
 }
 
 /**
@@ -41,7 +44,11 @@ export function nextPeriod(previousEnd: Date, now: Date) {
  * ended is closed and replaced here, inside the caller's transaction, so there is
  * no scheduled job to miss. The provider rows must already be locked.
  */
-export async function lockCurrentQuotas(tx: Tx, providers: LockedProvider[], now: Date): Promise<CurrentQuota[]> {
+export async function lockCurrentQuotas(
+  tx: Tx,
+  providers: LockedProvider[],
+  now: Date,
+): Promise<CurrentQuota[]> {
   const ids = providers.map((p) => p.id);
   const select = () => tx.$queryRaw<(CurrentQuota & { periodEnd: Date })[]>`
     SELECT id, provider_id AS "providerId", quota_limit AS "quotaLimit", used_quota AS "usedQuota", period_end AS "periodEnd"

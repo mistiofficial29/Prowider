@@ -24,7 +24,12 @@ interface AllocationOptions {
  * the enquiry row. Lock order: enquiry, rotation state, providers by id, quotas.
  * Either all three assignments are written or none are.
  */
-async function allocate(tx: Tx, enquiryId: string, serviceId: number, options: AllocationOptions): Promise<AllocationResult> {
+async function allocate(
+  tx: Tx,
+  enquiryId: string,
+  serviceId: number,
+  options: AllocationOptions,
+): Promise<AllocationResult> {
   const now = new Date();
 
   // Leads for the same service queue here, which is what makes rotation exact.
@@ -34,9 +39,16 @@ async function allocate(tx: Tx, enquiryId: string, serviceId: number, options: A
     WHERE r.service_id = ${serviceId} FOR UPDATE OF r`;
   if (!rotation) throw new Error(`No rotation state for service ${serviceId}; run the seed`);
 
-  const rules = await tx.allocationRule.findMany({ where: { serviceId }, orderBy: { rotationOrder: "asc" } });
-  if (rules.length === 0) throw new Error(`No allocation rules for service ${serviceId}; run the seed`);
-  const providers = await lockProviders(tx, rules.map((r) => r.providerId));
+  const rules = await tx.allocationRule.findMany({
+    where: { serviceId },
+    orderBy: { rotationOrder: "asc" },
+  });
+  if (rules.length === 0)
+    throw new Error(`No allocation rules for service ${serviceId}; run the seed`);
+  const providers = await lockProviders(
+    tx,
+    rules.map((r) => r.providerId),
+  );
   const quotas = await lockCurrentQuotas(tx, providers, now);
 
   const providerById = new Map(providers.map((p) => [p.id, p]));
@@ -59,12 +71,25 @@ async function allocate(tx: Tx, enquiryId: string, serviceId: number, options: A
 
   if (!decision.allocated) {
     await tx.enquiry.update({ where: { id: enquiryId }, data: { pendingReason: decision.reason } });
-    await auditInTx(tx, { action: "LEAD_PENDING", entityType: "enquiry", entityId: enquiryId, details: { serviceId, reason: decision.reason } });
-    return { enquiryId, allocationStatus: "PENDING", pendingReason: decision.reason, providers: [] };
+    await auditInTx(tx, {
+      action: "LEAD_PENDING",
+      entityType: "enquiry",
+      entityId: enquiryId,
+      details: { serviceId, reason: decision.reason },
+    });
+    return {
+      enquiryId,
+      allocationStatus: "PENDING",
+      pendingReason: decision.reason,
+      providers: [],
+    };
   }
 
   const { providerIds } = decision;
-  const consumed = await consumeQuota(tx, providerIds.map((id) => quotaByProvider.get(id)!.id));
+  const consumed = await consumeQuota(
+    tx,
+    providerIds.map((id) => quotaByProvider.get(id)!.id),
+  );
   if (consumed !== PROVIDERS_PER_LEAD) {
     // Unreachable while the locks are held. Throwing rolls everything back.
     throw new Error(`Expected to use quota for ${PROVIDERS_PER_LEAD} providers, used ${consumed}`);
@@ -79,14 +104,22 @@ async function allocate(tx: Tx, enquiryId: string, serviceId: number, options: A
   }));
   await tx.leadAssignment.createMany({ data: assignments });
   await tx.notification.createMany({
-    data: assignments.map((a) => ({ leadAssignmentId: a.id, simulatedFailures: options.simulatedFailures ?? 0 })),
+    data: assignments.map((a) => ({
+      leadAssignmentId: a.id,
+      simulatedFailures: options.simulatedFailures ?? 0,
+    })),
   });
   await tx.rotationState.update({ where: { serviceId }, data: { nextIndex: decision.nextIndex } });
   await tx.enquiry.update({
     where: { id: enquiryId },
     data: { allocationStatus: "ALLOCATED", allocatedAt: now, pendingReason: null },
   });
-  await auditInTx(tx, { action: "LEAD_ALLOCATED", entityType: "enquiry", entityId: enquiryId, details: { serviceId, providerIds } });
+  await auditInTx(tx, {
+    action: "LEAD_ALLOCATED",
+    entityType: "enquiry",
+    entityId: enquiryId,
+    details: { serviceId, providerIds },
+  });
 
   return {
     enquiryId,
@@ -97,22 +130,42 @@ async function allocate(tx: Tx, enquiryId: string, serviceId: number, options: A
 }
 
 /** Saves an enquiry and distributes it in one transaction. */
-export async function submitEnquiry(input: EnquiryInput, options: AllocationOptions = {}): Promise<AllocationResult> {
-  const service = await db().service.findUnique({ where: { id: input.serviceId }, select: { id: true } });
+export async function submitEnquiry(
+  input: EnquiryInput,
+  options: AllocationOptions = {},
+): Promise<AllocationResult> {
+  const service = await db().service.findUnique({
+    where: { id: input.serviceId },
+    select: { id: true },
+  });
   if (!service) {
-    throw new AppError(400, "VALIDATION_ERROR", "Please check the submitted details", { serviceId: "Select a valid service" });
+    throw new AppError(400, "VALIDATION_ERROR", "Please check the submitted details", {
+      serviceId: "Select a valid service",
+    });
   }
 
   const result = await inTransaction(async (tx) => {
     // INSERT ... ON CONFLICT DO NOTHING. A simultaneous duplicate waits on the
     // unique index until the first one commits, then inserts no row.
-    const [created] = await tx.enquiry.createManyAndReturn({ data: [input], skipDuplicates: true, select: { id: true } });
+    const [created] = await tx.enquiry.createManyAndReturn({
+      data: [input],
+      skipDuplicates: true,
+      select: { id: true },
+    });
     return created ? allocate(tx, created.id, input.serviceId, options) : null;
   });
 
   if (!result) {
-    await audit({ action: "DUPLICATE_ENQUIRY_REJECTED", entityType: "enquiry", details: { serviceId: input.serviceId } });
-    throw new AppError(409, "DUPLICATE_ENQUIRY", "An enquiry already exists for this mobile number and service");
+    await audit({
+      action: "DUPLICATE_ENQUIRY_REJECTED",
+      entityType: "enquiry",
+      details: { serviceId: input.serviceId },
+    });
+    throw new AppError(
+      409,
+      "DUPLICATE_ENQUIRY",
+      "An enquiry already exists for this mobile number and service",
+    );
   }
   return result;
 }
@@ -134,7 +187,12 @@ export function retryPendingEnquiry(enquiryId: string): Promise<AllocationResult
       select: { provider: { select: { id: true, name: true } } },
       orderBy: { providerId: "asc" },
     });
-    return { enquiryId, allocationStatus: "ALLOCATED", pendingReason: null, providers: assignments.map((a) => a.provider) };
+    return {
+      enquiryId,
+      allocationStatus: "ALLOCATED",
+      pendingReason: null,
+      providers: assignments.map((a) => a.provider),
+    };
   });
 }
 
