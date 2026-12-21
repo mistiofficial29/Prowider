@@ -1,0 +1,281 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AllocationStatus {
+  PENDING
+  ALLOCATED
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  EXPIRED
+  FAILED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum PaymentEventStatus {
+  PROCESSED
+  IGNORED
+}
+
+enum NotificationStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+}
+
+enum NotificationChannel {
+  EMAIL
+}
+
+model Service {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  providers       ProviderService[]
+  enquiries       Enquiry[]
+  allocationRules AllocationRule[]
+  rotationState   RotationState?
+
+  @@map("service")
+}
+
+model Provider {
+  id           Int      @id @default(autoincrement())
+  name         String   @unique
+  isActive     Boolean  @default(true) @map("is_active")
+  monthlyQuota Int      @default(10) @map("monthly_quota")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  services        ProviderService[]
+  allocationRules AllocationRule[]
+  assignments     LeadAssignment[]
+  quotaPeriods    ProviderQuotaPeriod[]
+  subscriptions   Subscription[]
+  payments        Payment[]
+
+  @@map("provider")
+}
+
+model ProviderService {
+  providerId Int      @map("provider_id")
+  serviceId  Int      @map("service_id")
+  provider   Provider @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  service    Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  allocationRule AllocationRule?
+
+  @@id([providerId, serviceId])
+  @@index([serviceId])
+  @@map("provider_service")
+}
+
+/// Who may receive leads for a service. The composite foreign key to
+/// ProviderService makes it impossible to configure a provider for a service
+/// it does not offer.
+model AllocationRule {
+  serviceId     Int     @map("service_id")
+  providerId    Int     @map("provider_id")
+  isMandatory   Boolean @map("is_mandatory")
+  rotationOrder Int     @map("rotation_order")
+
+  service         Service         @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  provider        Provider        @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  providerService ProviderService @relation(fields: [providerId, serviceId], references: [providerId, serviceId], onDelete: Restrict)
+
+  @@id([serviceId, providerId])
+  @@unique([providerId, serviceId])
+  @@unique([serviceId, isMandatory, rotationOrder])
+  @@map("allocation_rule")
+}
+
+/// One persistent round-robin cursor per service.
+model RotationState {
+  id        Int      @id @default(autoincrement())
+  serviceId Int      @unique @map("service_id")
+  nextIndex Int      @default(0) @map("next_index")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@map("rotation_state")
+}
+
+model Enquiry {
+  id               String           @id @default(uuid()) @db.Uuid
+  customerName     String           @map("customer_name") @db.VarChar(100)
+  /// Always E.164 (+91XXXXXXXXXX); normalised before it is stored.
+  mobileNumber     String           @map("mobile_number") @db.VarChar(16)
+  city             String           @db.VarChar(80)
+  serviceId        Int              @map("service_id")
+  description      String           @db.VarChar(1000)
+  allocationStatus AllocationStatus @default(PENDING) @map("allocation_status")
+  pendingReason    String?          @map("pending_reason") @db.VarChar(300)
+  allocatedAt      DateTime?        @map("allocated_at") @db.Timestamptz(3)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  service     Service          @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  assignments LeadAssignment[]
+
+  @@unique([mobileNumber, serviceId])
+  @@index([allocationStatus, createdAt])
+  @@index([allocatedAt])
+  @@index([serviceId])
+  @@map("enquiry")
+}
+
+model ProviderQuotaPeriod {
+  id          String   @id @default(uuid()) @db.Uuid
+  providerId  Int      @map("provider_id")
+  periodStart DateTime @map("period_start") @db.Timestamptz(3)
+  periodEnd   DateTime @map("period_end") @db.Timestamptz(3)
+  quotaLimit  Int      @map("quota_limit")
+  usedQuota   Int      @default(0) @map("used_quota")
+  isCurrent   Boolean  @default(true) @map("is_current")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  provider    Provider         @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  assignments LeadAssignment[]
+
+  // Partial unique index (one current period per provider) and CHECK
+  // constraints live in the migration: Prisma's schema cannot express them.
+  @@unique([id, providerId])
+  @@index([providerId, periodStart])
+  @@map("provider_quota_period")
+}
+
+model LeadAssignment {
+  id            String   @id @default(uuid()) @db.Uuid
+  enquiryId     String   @map("enquiry_id") @db.Uuid
+  providerId    Int      @map("provider_id")
+  quotaPeriodId String   @map("quota_period_id") @db.Uuid
+  assignedAt    DateTime @default(now()) @map("assigned_at") @db.Timestamptz(3)
+
+  enquiry       Enquiry             @relation(fields: [enquiryId], references: [id], onDelete: Restrict)
+  provider      Provider            @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  /// Composite key: the quota period must belong to the same provider.
+  quotaPeriod   ProviderQuotaPeriod @relation(fields: [quotaPeriodId, providerId], references: [id, providerId], onDelete: Restrict)
+  notifications Notification[]
+
+  @@unique([enquiryId, providerId])
+  @@index([providerId, assignedAt])
+  @@index([quotaPeriodId])
+  @@index([assignedAt])
+  @@map("lead_assignment")
+}
+
+model Subscription {
+  id         String             @id @default(uuid()) @db.Uuid
+  providerId Int                @map("provider_id")
+  status     SubscriptionStatus @default(PENDING)
+  startsAt   DateTime?          @map("starts_at") @db.Timestamptz(3)
+  expiresAt  DateTime?          @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  provider Provider  @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  payments Payment[]
+
+  @@index([providerId, createdAt])
+  @@map("subscription")
+}
+
+model Payment {
+  id                String        @id @default(uuid()) @db.Uuid
+  providerId        Int           @map("provider_id")
+  subscriptionId    String        @map("subscription_id") @db.Uuid
+  externalPaymentId String        @unique @map("external_payment_id") @db.VarChar(100)
+  /// Integer minor units (paise).
+  amount            Int
+  currency          String        @db.VarChar(3)
+  status            PaymentStatus @default(PENDING)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  processedAt       DateTime?     @map("processed_at") @db.Timestamptz(3)
+
+  provider     Provider       @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  subscription Subscription   @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  events       PaymentEvent[]
+
+  @@index([providerId, createdAt])
+  @@index([subscriptionId])
+  @@map("payment")
+}
+
+model PaymentEvent {
+  id               String             @id @default(uuid()) @db.Uuid
+  externalEventId  String             @unique @map("external_event_id") @db.VarChar(100)
+  paymentId        String             @map("payment_id") @db.Uuid
+  eventType        String             @map("event_type") @db.VarChar(50)
+  processingStatus PaymentEventStatus @map("processing_status")
+  outcome          String             @db.VarChar(200)
+  payload          Json
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  processedAt      DateTime?          @map("processed_at") @db.Timestamptz(3)
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([paymentId])
+  @@index([createdAt])
+  @@map("payment_event")
+}
+
+/// Transactional outbox: written in the same transaction as the assignment.
+model Notification {
+  id                String              @id @default(uuid()) @db.Uuid
+  leadAssignmentId  String              @map("lead_assignment_id") @db.Uuid
+  channel           NotificationChannel @default(EMAIL)
+  status            NotificationStatus  @default(PENDING)
+  attempts          Int                 @default(0)
+  lastError         String?             @map("last_error") @db.VarChar(300)
+  nextRetryAt       DateTime?           @map("next_retry_at") @db.Timestamptz(3)
+  claimedAt         DateTime?           @map("claimed_at") @db.Timestamptz(3)
+  sentAt            DateTime?           @map("sent_at") @db.Timestamptz(3)
+  /// Simulation only: how many delivery attempts should fail before success.
+  simulatedFailures Int                 @default(0) @map("simulated_failures")
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  leadAssignment LeadAssignment @relation(fields: [leadAssignmentId], references: [id], onDelete: Restrict)
+
+  @@unique([leadAssignmentId, channel])
+  @@index([status, nextRetryAt])
+  @@map("notification")
+}
+
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  action     String   @db.VarChar(50)
+  entityType String   @map("entity_type") @db.VarChar(50)
+  entityId   String?  @map("entity_id") @db.VarChar(100)
+  details    Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("audit_log")
+}
+
+/// Fixed-window counters shared by every server instance.
+model RateLimit {
+  key         String   @id @db.VarChar(120)
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+  count       Int
+
+  @@map("rate_limit")
+}
