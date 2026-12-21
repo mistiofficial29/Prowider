@@ -1,76 +1,97 @@
-# Testing
+# Verification and technical evaluation
 
-Results below are from real runs on 21 December 2026, against PostgreSQL 16 on Linux with Node.js 22. They were **not** run against Supabase or Vercel; see "Not tested yet".
+These results were obtained during the review of the uploaded assignment on **22 December 2026 (IST)**. Tests ran against a real disposable PostgreSQL 19 test instance on Linux, Node.js 24.24.0 and Chromium. The test database was separate from the application database. No cloud deployment has been claimed.
 
-## Automated tests
+## Automated checks
 
-| Command | Result |
-|---|---|
-| `npm run lint` | No errors or warnings |
-| `npm run typecheck` | No errors |
-| `npm test` | 106 of 106 passed (unit and integration) |
-| `npm run build` | Succeeded, also from a clean install without a `.env` file |
-| `npm run test:e2e` | 19 of 19 passed (Chromium, production build) |
+| Command                    | Observed result                                                               |
+| -------------------------- | ----------------------------------------------------------------------------- |
+| `npm ci`                   | Dependencies installed; Prisma Client generated                               |
+| `npm run db:migrate`       | Both PostgreSQL migrations applied; repeat reported no pending migrations     |
+| `npm run db:seed`          | 3 services, 8 providers, 16 provider-service mappings and 16 allocation rules |
+| `npm run lint`             | Passed                                                                        |
+| `npm run format:check`     | Passed                                                                        |
+| `npm run typecheck`        | Passed                                                                        |
+| `npm run test:unit`        | 41/41 passed (3 files)                                                        |
+| `npm run test:integration` | 70/70 passed (5 files, actual database)                                       |
+| `npm run build`            | Production build succeeded                                                    |
+| `npm run test:e2e`         | 33/33 passed on production server with Chromium                               |
 
-Integration tests use a real, separate PostgreSQL database built from the migration files. Nothing in the database layer is mocked.
+**Total: 144 automated tests passed.** The environment's system Chromium launcher was broken and the normal Playwright browser download failed. An actual Chromium binary installed in a temporary directory was used through the documented CHROMIUM_PATH option and the suite was rerun successfully. This alternative browser is not a project dependency.
 
-| Area | File | Covers |
-|---|---|---|
-| Validation, policy, security | `tests/unit` | Mobile formats, rotation order, signatures, sessions, backoff, month arithmetic |
-| Distribution | `integration/distribution.test.ts` | Mandatory providers, fairness, rotation after reconnecting, skipping, each pending reason, retries, database-level rules |
-| Concurrency | `integration/concurrency.test.ts` | See below |
-| Payments | `integration/payments.test.ts` | Activation, reset, duplicates, failures, late failures, ten kinds of rejected webhook |
-| Notifications | `integration/notifications.test.ts` | Failure, retry, attempt limit, ten workers at once, dead worker |
-| API | `integration/api.test.ts` | Status codes, rate limits, dashboard numbers, search, paging, authorization |
-| Browser | `e2e/app.spec.ts` | Form, live dashboard update without navigation, every test tool, filters, layout at 360, 768 and 1280 px |
+## What the tests actually cover
 
-## Concurrency outcomes
+| Area                     | Evidence                                                                                                                                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Functional correctness   | Mandatory providers P1/P5/P1+P4; exact 3 assignments; fair rotation; duplicate mobile/service and allowed different service; pending reasons.                                                   |
+| Database architecture    | Real migrations; foreign keys, unique constraints, quota CHECK, deferred assignment-count trigger; forced failure of notification insertion rolled back enquiry, assignments, quota and cursor. |
+| Backend reliability      | 15 duplicate submissions concurrently; 20 simultaneous Service 2 enquiries; 60 concurrent mixed enquiries; rollover, retries, provider activation change races and concurrent payment resets.   |
+| API and authorization    | Validation, response codes, rate limits; missing, forged and expired session rejection; same-origin checks; private dashboard, providers, leads and subscription APIs; webhook validation.      |
+| Payment reliability      | Successful/failed/late payments; duplicate event ID and different ID referencing same payment; 20 concurrent webhook attempts; one quota reset.                                                 |
+| Notification reliability | Outbox failure; repeated retries; concurrent workers; abandoned processing claim recovery; no duplicate assignment.                                                                             |
+| Frontend                 | Public validation, shared login, logout, subscription pending state, live dashboard updates across tabs, filters, pagination, all test tools and feedback.                                      |
+| Layout                   | Browser assertions at 360, 390, 768, 1024 and 1440px for home, request form, dashboard, tools and login; no horizontal document overflow.                                                       |
+| Scalability              | Multi-instance runtime check and shared row locks; small pg connection pools, indexes, persistent rotation, bounded retries and server-side pagination.                                         |
+| Source quality           | ESLint, strict TypeScript, Prettier; business logic split from routes and forms.                                                                                                                |
+| Deployment reliability   | Local production build and server boot; two processes share one database; restart retained records. Cloud hosting, TLS/cloud pooler and public URL are not yet verified.                        |
+| Documentation            | README, START_HERE, API, DATABASE, ARCHITECTURE and INTERVIEW walkthrough.                                                                                                                      |
 
-| Scenario | Result |
-|---|---|
-| 10 simultaneous Service 1 leads | 10 allocated; quota used by Providers 1 to 4: 10, 7, 7, 6 |
-| 20 simultaneous Service 2 leads | 10 allocated, 10 pending (Provider 5 reached its quota) |
-| 60 simultaneous mixed leads | All saved, no deadlock errors, no quota above 10 |
-| 15 identical enquiries | 1 accepted, 14 rejected |
-| 40 leads while 3 payments reset quotas | Every integrity check passed |
-| 20 leads as the month rolls over | One new period per provider, history kept |
-| 10 simultaneous retries of one pending lead | 3 assignments, quota used once |
-| 20 simultaneous webhooks for one payment | 1 processed, 19 acknowledged as duplicates, one reset |
+## Actual inspected database evidence
 
-Pending leads are the correct outcome when a mandatory provider has no quota left.
+After the final successful E2E suite (rerun after dependency changes), a read-only PostgreSQL query returned:
 
-## Do the tests notice broken code?
+| Metric                      | Value |
+| --------------------------- | ----: |
+| Services                    |     3 |
+| Providers                   |     8 |
+| Allocated enquiries         |    22 |
+| Pending enquiries           |    17 |
+| Assignments                 |    66 |
+| Total historical quota used |    66 |
+| Over-quota periods          |     0 |
+| Notification records        |    66 |
+| Payment event records       |    13 |
 
-Protections were removed one at a time to check:
+All allocated enquiries had exactly three assignments. These values are from synthetic test data, not preloaded demo records. The shipped project contains the schema and seed, not this test database.
 
-| Removed | Tests that failed |
-|---|---|
-| Row locks in allocation | 7 |
-| "Payment already succeeded" check | 3 |
-| Lock when claiming notifications | 1 |
+Independent runtime check against the separate freshly seeded application database:
 
-## Manual checks
+- Ran two production Next.js server instances against a shared PostgreSQL database.
+- Sent 20 concurrent mixed-service enquiries split between both servers. All 20 saved; 17 allocated, 3 pending, 51 assignments, 51 total quota used, 0 over-quota periods.
+- Sent the same existing request to each instance. Both returned HTTP 409.
+- Verified unauthenticated dashboard, provider and lead API GET requests returned HTTP 401.
+- Signed in: HTTP 200; observed Secure, HttpOnly and SameSite cookies; same signed session accepted across both instances.
+- Stopped both processes; connection failed while offline; started one again. Actual database counters and rotation cursors were identical, signed session still valid and integrity report passed.
+- Captured actual browser screenshots in `docs/verification`. Dashboard screenshot uses synthetic customer names only.
 
-- **Two server processes, one database:** 40 simultaneous leads split across both gave 19 allocated and 21 pending. Quota used (57) equalled assignments (57), and no provider passed 10.
-- **Server killed with SIGKILL during 30 simultaneous leads:** 26 connections were lost. The 5 leads already committed were complete and there were no partial allocations. After a restart the data was identical, and the 15 undelivered notifications were sent once new enquiries arrived. For this check, claim times were moved back to skip the 60 second wait.
-- **Browser bundle:** `.next/static` contained neither the secret values nor their variable names.
-- **Migrations:** applied through Prisma's own schema engine (its WebAssembly build); a second run applied nothing. The seed was run twice with no changes the second time.
+## Dependency audit, secret checks and limitations
 
-## Not tested yet
+The first dependency audit found high-severity advisories in transitive Prisma tooling dependencies (Effect and mysql2). Compatible same-major versions are now pinned through npm overrides; the subsequent full `npm audit --json` and production-only audit both reported **0 vulnerabilities**. All automated tests passed again after these dependency overrides. This is the output of an npm audit at review time, not a guarantee that all future vulnerabilities are absent.
 
-- `prisma migrate deploy` itself: the development environment could not download Prisma's native engine, so the same migrations were applied with the WebAssembly build of that engine.
-- Supabase's connection pooler, TLS to Supabase, and Vercel. Run the smoke test in the README after deploying.
-- Browsers other than Chromium.
+- Confirmed .env is ignored; it is excluded from the delivered archive. Generated client, dependency directory, test traces and build outputs are also excluded. Scanned .next/static for the actual temporary evaluator password and signing-secret values; no matches were found.
+- Local test credentials in tests are obvious test fixtures, not deployed credentials. The setup wizard generates fresh application secrets; keep them private.
+- Shared password + stateless signed session is deliberate for this evaluator assignment. It is not individual provider access control. Browser logout deletes its cookie; the token expires after four hours. If a token were stolen it is not individually revocable before expiration.
+- Exact aggregate counts and offset pagination are sensible for the mini app but may become costly at large scale.
+- Notification delivery is a simulation. Automatic retry runs on subsequent traffic; with no traffic, use the manual retry button. A real service should use a scheduled worker and an idempotent delivery provider.
+- Payment is simulated, as requested; there is no real money movement.
+- Production database TLS/cloud connection settings, live URL, and browser behavior outside Chromium must be verified after publishing. The user must provide their own cloud accounts and credentials.
 
-## Known issues
-
-- `npm audit` reports high-severity advisories in `effect`, a dependency of the Prisma command-line tool. The tool runs during installs, builds and migrations, not while serving requests. The suggested fix is a downgrade to Prisma 6, so it was not applied.
+A GitHub Actions verification workflow is included for future pushes; it has not run on GitHub because the repository is not yet published.
 
 ## Reproduce
 
+Follow `docs/START_HERE.md`. Only integration/E2E tests wipe the database in TEST_DATABASE_URL. The application database is not touched by the test suite.
+
 ```bash
-# .env needs TEST_DATABASE_URL: a separate database with "test" in its name. It is wiped.
-npm run lint && npm run typecheck && npm test
+npm run lint
+npm run format:check
+npm run typecheck
+npm run test:unit
+npm run test:integration
+npm run build
 npx playwright install chromium
-npm run build && npm run test:e2e
+npm run test:e2e
+npm run db:inspect
 ```
+
+The final command prints counts and quotas without customer phone numbers or names.

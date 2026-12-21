@@ -1,0 +1,19 @@
+Initial database {
+  enquiries: 0,
+  allocated: 0,
+  assignments: 0,
+  quota_used: 0,
+  over_quota: 0,
+  cursors: [ 0, 0, 0 ]
+}
+20 requests split across 2 server instances: 20 accepted; both duplicate requests rejected. {
+  enquiries: 20,
+  allocated: 17,
+  assignments: 51,
+  quota_used: 51,
+  over_quota: 0,
+  cursors: [ 1, 2, 5 ]
+}
+No-session reads: 401. Real login: 200, Secure + HttpOnly + SameSite cookie; independently valid on both servers.
+Both servers stopped. Connection failed while offline, then restart retained the exact database counters, cursor state and evaluator session. Integrity check passed.
+Captured actual login/dashboard/enquiry browser screenshots.

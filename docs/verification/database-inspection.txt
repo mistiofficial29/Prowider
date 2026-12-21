@@ -1,0 +1,22 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> prowider@1.0.0 db:inspect
+> node --import tsx scripts/inspect-db.ts
+
+┌─────────┬──────────┬───────────┬───────────┬─────────┬─────────────┬────────────┬────────────┬───────────────┬────────────────┐
+│ (index) │ services │ providers │ allocated │ pending │ assignments │ quota_used │ over_quota │ notifications │ payment_events │
+├─────────┼──────────┼───────────┼───────────┼─────────┼─────────────┼────────────┼────────────┼───────────────┼────────────────┤
+│ 0       │ 3        │ 8         │ 22        │ 17      │ 66          │ 66         │ 0          │ 66            │ 13             │
+└─────────┴──────────┴───────────┴───────────┴─────────┴─────────────┴────────────┴────────────┴───────────────┴────────────────┘
+┌─────────┬──────────────┬───────────┬────────────┬─────────────┐
+│ (index) │ name         │ is_active │ used_quota │ quota_limit │
+├─────────┼──────────────┼───────────┼────────────┼─────────────┤
+│ 0       │ 'Provider 1' │ true      │ 10         │ 10          │
+│ 1       │ 'Provider 2' │ true      │ 7          │ 10          │
+│ 2       │ 'Provider 3' │ true      │ 7          │ 10          │
+│ 3       │ 'Provider 4' │ true      │ 6          │ 10          │
+│ 4       │ 'Provider 5' │ true      │ 0          │ 10          │
+│ 5       │ 'Provider 6' │ true      │ 0          │ 10          │
+│ 6       │ 'Provider 7' │ true      │ 0          │ 10          │
+│ 7       │ 'Provider 8' │ true      │ 0          │ 10          │
+└─────────┴──────────────┴───────────┴────────────┴─────────────┘

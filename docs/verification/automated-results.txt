@@ -1,0 +1,50 @@
+Observed final verification outputs (22 December 2026 IST)
+generate=0
+migrate=0
+seed=0
+lint=0
+format=0
+unit=0
+typecheck=0
+integration=0
+build=0
+e2e=0
+unit.log: Test Files  3 passed (3)
+unit.log:      Tests  41 passed (41)
+integration.log: Test Files  5 passed (5)
+integration.log:      Tests  70 passed (70)
+  ✓   1 tests/e2e/app.spec.ts:28:1 › form shows inline errors and nothing is preselected (668ms)
+  ✓   2 tests/e2e/app.spec.ts:43:1 › an open dashboard receives a new lead without a refresh (3.7s)
+  ✓   3 tests/e2e/app.spec.ts:66:1 › a duplicate is explained and another service is accepted (804ms)
+  ✓   4 tests/e2e/app.spec.ts:75:1 › test tools need the password (411ms)
+  ✓   5 tests/e2e/app.spec.ts:91:1 › every test tool runs and passes (6.0s)
+  ✓   6 tests/e2e/app.spec.ts:133:1 › search, service filter, provider filter and paging (2.0s)
+  ✓   7 tests/e2e/app.spec.ts:154:1 › the dashboard subscribe button only creates a pending payment (907ms)
+  ✓   8 tests/e2e/app.spec.ts:163:5 › / has no sideways scroll at 360px (238ms)
+  ✓   9 tests/e2e/app.spec.ts:163:5 › / has no sideways scroll at 390px (330ms)
+  ✓  10 tests/e2e/app.spec.ts:163:5 › / has no sideways scroll at 768px (240ms)
+  ✓  11 tests/e2e/app.spec.ts:163:5 › / has no sideways scroll at 1024px (298ms)
+  ✓  12 tests/e2e/app.spec.ts:163:5 › / has no sideways scroll at 1440px (266ms)
+  ✓  13 tests/e2e/app.spec.ts:163:5 › /request-service has no sideways scroll at 360px (268ms)
+  ✓  14 tests/e2e/app.spec.ts:163:5 › /request-service has no sideways scroll at 390px (297ms)
+  ✓  15 tests/e2e/app.spec.ts:163:5 › /request-service has no sideways scroll at 768px (243ms)
+  ✓  16 tests/e2e/app.spec.ts:163:5 › /request-service has no sideways scroll at 1024px (237ms)
+  ✓  17 tests/e2e/app.spec.ts:163:5 › /request-service has no sideways scroll at 1440px (243ms)
+  ✓  18 tests/e2e/app.spec.ts:163:5 › /dashboard has no sideways scroll at 360px (524ms)
+  ✓  19 tests/e2e/app.spec.ts:163:5 › /dashboard has no sideways scroll at 390px (531ms)
+  ✓  20 tests/e2e/app.spec.ts:163:5 › /dashboard has no sideways scroll at 768px (537ms)
+  ✓  21 tests/e2e/app.spec.ts:163:5 › /dashboard has no sideways scroll at 1024px (673ms)
+  ✓  22 tests/e2e/app.spec.ts:163:5 › /dashboard has no sideways scroll at 1440px (809ms)
+  ✓  23 tests/e2e/app.spec.ts:163:5 › /test-tools has no sideways scroll at 360px (544ms)
+  ✓  24 tests/e2e/app.spec.ts:163:5 › /test-tools has no sideways scroll at 390px (600ms)
+  ✓  25 tests/e2e/app.spec.ts:163:5 › /test-tools has no sideways scroll at 768px (522ms)
+  ✓  26 tests/e2e/app.spec.ts:163:5 › /test-tools has no sideways scroll at 1024px (573ms)
+  ✓  27 tests/e2e/app.spec.ts:163:5 › /test-tools has no sideways scroll at 1440px (568ms)
+  ✓  28 tests/e2e/app.spec.ts:175:1 › dashboard privacy, logout, and expired session (3.7s)
+  ✓  29 tests/e2e/app.spec.ts:194:3 › evaluator login has no horizontal overflow at 360px (548ms)
+  ✓  30 tests/e2e/app.spec.ts:194:3 › evaluator login has no horizontal overflow at 390px (355ms)
+  ✓  31 tests/e2e/app.spec.ts:194:3 › evaluator login has no horizontal overflow at 768px (382ms)
+  ✓  32 tests/e2e/app.spec.ts:194:3 › evaluator login has no horizontal overflow at 1024px (360ms)
+  ✓  33 tests/e2e/app.spec.ts:194:3 › evaluator login has no horizontal overflow at 1440px (346ms)
+  33 passed (31.4s)
+Full npm audit: zero vulnerabilities

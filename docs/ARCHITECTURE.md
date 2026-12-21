@@ -87,14 +87,14 @@ Every writer takes locks in this order, skipping those it does not need:
 
 A cycle of waiting, and so a deadlock, needs two writers taking locks in different orders.
 
-| Race | Outcome |
-|---|---|
-| Two identical enquiries | The second waits on the unique index, then inserts nothing: 409 |
-| Two leads for one service | They queue on the cursor, so rotation stays exact |
-| Service 1 and Service 3 leads | They queue on Provider 1, so its shared quota stays exact |
+| Race                              | Outcome                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------ |
+| Two identical enquiries           | The second waits on the unique index, then inserts nothing: 409                      |
+| Two leads for one service         | They queue on the cursor, so rotation stays exact                                    |
+| Service 1 and Service 3 leads     | They queue on Provider 1, so its shared quota stays exact                            |
 | Lead and payment for one provider | They queue on the provider; the lead uses the old period or the new one, never a mix |
-| Two retries of one pending lead | The second sees `ALLOCATED` and stops |
-| Many copies of one webhook | One is processed; the others are acknowledged as duplicates |
+| Two retries of one pending lead   | The second sees `ALLOCATED` and stops                                                |
+| Many copies of one webhook        | One is processed; the others are acknowledged as duplicates                          |
 
 ## Security
 
@@ -103,3 +103,7 @@ Secrets are read only on the server (`server-only` modules). Evaluator sessions 
 ## Trade-offs
 
 See [Design decisions](../README.md#design-decisions-and-trade-offs) and [Known limitations](../README.md#known-limitations).
+
+## Evaluator access
+
+The shared dashboard and testing page check the signed session on the server before rendering private content. All dashboard data APIs and subscription creation authorize every request independently. The public enquiry route requires no login. Mutating private API requests require a same-origin Origin header, and login attempts are limited in the database. Cookies are HttpOnly and SameSite=Strict, and Secure in production. A failed authorization triggers a browser reload to discard cached lead data. Test payment creation passes the session only to the server-configured application origin; it never signs a webhook based on a user-supplied host. Logout clears the browser cookie; stateless tokens expire after four hours.
