@@ -38,7 +38,7 @@ function isUnavailable(error: unknown) {
   const { code, message } = (error ?? {}) as { code?: string; message?: string };
   return (
     (code !== undefined && UNAVAILABLE_CODES.has(code)) ||
-    /ECONNREFUSED|ENOTFOUND|connection timeout|Connection terminated|Can't reach database/i.test(
+    /ECONNREFUSED|ENOTFOUND|connection timeout|timeout exceeded when trying to connect|Connection terminated|Can't reach database/i.test(
       message ?? "",
     )
   );

@@ -35,7 +35,7 @@ export async function inTransaction<T>(work: (tx: Tx) => Promise<T>): Promise<T>
     try {
       return await db().$transaction(work, {
         isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
-        maxWait: 20_000,
+        maxWait: 35_000,
         timeout: 25_000,
       });
     } catch (error) {

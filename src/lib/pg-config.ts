@@ -18,7 +18,7 @@ export function pgConfig(connectionString: string, max = 5): PoolConfig {
     connectionString: url.toString(),
     max,
     idleTimeoutMillis: 10_000,
-    connectionTimeoutMillis: 15_000,
+    connectionTimeoutMillis: 35_000,
     ssl: isLocal ? undefined : ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: true },
   };
 }
