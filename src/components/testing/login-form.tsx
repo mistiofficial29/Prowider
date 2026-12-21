@@ -1,13 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { controlClass, Field } from "@/components/ui/field";
 import { api } from "@/lib/api-client";
 
-export function LoginForm() {
-  const router = useRouter();
+export function LoginForm({ destination }: { destination: string }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -19,7 +18,7 @@ export function LoginForm() {
     setError("");
     try {
       await api("/api/test-tools/session", "POST", { password });
-      router.refresh();
+      window.location.reload();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Sign-in failed");
       setLoading(false);
@@ -27,9 +26,14 @@ export function LoginForm() {
   }
 
   return (
-    <div className="mx-auto max-w-sm">
-      <h1 className="text-3xl font-semibold tracking-tight text-navy">Test tools</h1>
-      <p className="mt-2 mb-7 text-muted">Sign in with the evaluator password to run the tests.</p>
+    <div className="mx-auto max-w-md py-8">
+      <div className="mb-6">
+        <div className="mb-5 flex size-12 items-center justify-center rounded-lg bg-navy text-white">
+          <ShieldCheck className="size-6" aria-hidden="true" />
+        </div>
+        <h1 className="text-3xl font-semibold tracking-tight text-navy">Evaluator sign in</h1>
+        <p className="mt-2 text-muted">Sign in to access {destination.toLowerCase()} securely. Customer enquiries remain public.</p>
+      </div>
       <form onSubmit={submit} noValidate className="space-y-5 rounded-lg border border-line bg-white p-6">
         <Field id="password" label="Evaluator password" error={error}>
           {(aria) => (

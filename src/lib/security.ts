@@ -70,10 +70,10 @@ export function requireSameOrigin(request: NextRequest) {
   }
 }
 
-/** Every /api/test-tools route calls this before doing anything else. */
+/** Every private API route calls this before doing anything else. */
 export function requireEvaluator(request: NextRequest) {
   if (!isValidSession(request.cookies.get(SESSION_COOKIE)?.value)) {
-    throw new AppError(401, "UNAUTHENTICATED", "Sign in to use the test tools");
+    throw new AppError(401, "UNAUTHENTICATED", "Your session is missing or expired. Sign in again.");
   }
   if (request.method !== "GET") requireSameOrigin(request);
 }

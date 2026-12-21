@@ -40,8 +40,8 @@ describe("evaluator session", () => {
   });
   it("requires a session, and the same origin for writes", () => {
     const cookie = `${SESSION_COOKIE}=${createSession()}`;
-    expect(() => requireEvaluator(request("GET", {}))).toThrow("Sign in");
-    expect(() => requireEvaluator(request("GET", { cookie: `${SESSION_COOKIE}=forged` }))).toThrow("Sign in");
+    expect(() => requireEvaluator(request("GET", {}))).toThrow(/sign in/i);
+    expect(() => requireEvaluator(request("GET", { cookie: `${SESSION_COOKIE}=forged` }))).toThrow(/sign in/i);
     expect(() => requireEvaluator(request("GET", { cookie }))).not.toThrow();
     expect(() => requireEvaluator(request("POST", { cookie }))).toThrow("Cross-origin");
     expect(() => requireEvaluator(request("POST", { cookie, origin: "https://evil.test" }))).toThrow("Cross-origin");

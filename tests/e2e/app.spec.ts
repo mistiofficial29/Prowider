@@ -11,11 +11,11 @@ async function fillForm(page: Page, name: string, mobile: string, service: strin
   await page.getByRole("button", { name: "Send enquiry" }).click();
 }
 
-async function signIn(page: Page) {
-  await page.goto("/test-tools");
+async function signIn(page: Page, path = "/test-tools") {
+  await page.goto(path);
   await page.getByLabel("Evaluator password").fill(E2E_PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Results" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: path === "/dashboard" ? "Provider dashboard" : "Results" })).toBeVisible();
 }
 
 const card = (page: Page, id: number) => page.getByRole("article", { name: `Provider ${id}`, exact: true });
@@ -32,7 +32,7 @@ test("form shows inline errors and nothing is preselected", async ({ page }) => 
 
 test("an open dashboard receives a new lead without a refresh", async ({ context }) => {
   const dashboard = await context.newPage();
-  await dashboard.goto("/dashboard");
+  await signIn(dashboard, "/dashboard");
   await expect(dashboard.getByRole("article")).toHaveCount(8);
   await expect(card(dashboard, 1)).toContainText("10 leads left");
   let navigations = 0;
@@ -71,6 +71,7 @@ test("test tools need the password", async ({ page, request }) => {
 test("every test tool runs and passes", async ({ page }) => {
   test.setTimeout(180_000);
   await signIn(page);
+  page.on("dialog", (dialog) => dialog.accept());
   const latest = page.locator("ol > li > details").first();
   const run = async (button: string, title: string | RegExp) => {
     const entries = await page.locator("ol > li > details").count();
@@ -103,7 +104,7 @@ test("every test tool runs and passes", async ({ page }) => {
 });
 
 test("search, service filter, provider filter and paging", async ({ page }) => {
-  await page.goto("/dashboard");
+  await signIn(page, "/dashboard");
   const rows = page.locator("tbody tr");
   await expect(rows).toHaveCount(10);
   await page.getByRole("button", { name: "Next page" }).click();
@@ -124,19 +125,47 @@ test("search, service filter, provider filter and paging", async ({ page }) => {
 });
 
 test("the dashboard subscribe button only creates a pending payment", async ({ page }) => {
-  await page.goto("/dashboard");
+  await signIn(page, "/dashboard");
+  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Subscribe for Provider 8" }).click();
   await expect(page.getByRole("button", { name: "Payment pending for Provider 8" })).toBeDisabled();
 });
 
 for (const path of ["/", "/request-service", "/dashboard", "/test-tools"]) {
-  for (const width of [360, 768, 1280]) {
+  for (const width of [360, 390, 768, 1024, 1440]) {
     test(`${path} has no sideways scroll at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
-      if (path === "/test-tools") await signIn(page);
+      if (path === "/test-tools" || path === "/dashboard") await signIn(page, path);
       else await page.goto(path);
       if (path === "/dashboard") await expect(page.getByRole("article")).toHaveCount(8);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });
   }
+}
+
+test("dashboard privacy, logout, and expired session", async ({ page, request }) => {
+  await page.goto("/dashboard");
+  await expect(page.getByLabel("Evaluator password")).toBeVisible();
+  for (const url of ["/api/dashboard", "/api/leads", "/api/providers"]) {
+    expect((await request.get(url)).status()).toBe(401);
+  }
+  expect((await request.post("/api/subscribe", { data: { providerId: 1 } })).status()).toBe(401);
+  await signIn(page, "/dashboard");
+  await expect(page.getByRole("article")).toHaveCount(8);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByLabel("Evaluator password")).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await signIn(page, "/dashboard");
+  await page.context().clearCookies();
+  // Polling must discard cached customer data after a lost session.
+  await expect(page.getByLabel("Evaluator password")).toBeVisible({ timeout: 15_000 });
+});
+
+for (const width of [360, 390, 768, 1024, 1440]) {
+  test(`evaluator login has no horizontal overflow at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/dashboard");
+    await expect(page.getByLabel("Evaluator password")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
 }

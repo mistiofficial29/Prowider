@@ -24,6 +24,10 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
   }
   const result = (await response.json().catch(() => null)) as ApiResponse<T> | null;
   if (!response.ok || !result?.success) {
+    // A full reload discards cached customer records and evaluates access on the server again.
+    if (response.status === 401 && path !== "/api/test-tools/session" && typeof window !== "undefined") {
+      window.location.reload();
+    }
     throw new ApiError(result?.message ?? "The server returned an unexpected response. Try again.", response.status, result?.fieldErrors);
   }
   return { message: result.message, data: result.data as T };

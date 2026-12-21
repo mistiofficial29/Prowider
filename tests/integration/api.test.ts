@@ -13,6 +13,8 @@ beforeEach(resetDatabase);
 const call = (method: string, body?: unknown, headers: Record<string, string> = {}, path = "/api/x") =>
   new NextRequest(`http://localhost${path}`, { method, headers: { host: "localhost", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
 
+const evaluatorHeaders = () => ({ origin: "http://localhost", cookie: `${SESSION_COOKIE}=${createSession()}` });
+
 const form = { customerName: "Asha Demo", mobileNumber: "99999 99999", city: "Pune", serviceId: 1, description: "Need a quote for my home" };
 
 describe("POST /api/enquiries", () => {
@@ -48,8 +50,8 @@ describe("POST /api/enquiries", () => {
 
 it("POST /api/subscribe refuses client-supplied status or amount", async () => {
   const { POST } = await import("@/app/api/subscribe/route");
-  expect((await POST(call("POST", { providerId: 1, status: "SUCCESS", amount: 1 }))).status).toBe(400);
-  const response = await POST(call("POST", { providerId: 1 }));
+  expect((await POST(call("POST", { providerId: 1, status: "SUCCESS", amount: 1 }, evaluatorHeaders()))).status).toBe(400);
+  const response = await POST(call("POST", { providerId: 1 }, evaluatorHeaders()));
   expect(response.status).toBe(201);
   expect(await response.json()).toMatchObject({ data: { status: "PENDING", amount: 99900 } });
   expect(await db().subscription.count({ where: { status: "ACTIVE" } })).toBe(0);
@@ -111,5 +113,25 @@ describe("test tools authorization", () => {
     expect(good.headers.get("set-cookie")).toMatch(/HttpOnly.*SameSite=strict/i);
     for (let i = 0; i < 10; i++) expect((await login("wrong")).status).toBe(401);
     expect((await login("wrong")).status).toBe(429);
+  });
+});
+
+describe("shared dashboard and subscription authorization", () => {
+  it.each(["dashboard", "providers", "leads"])("%s rejects missing, expired and forged sessions without returning data", async (name) => {
+    const { GET } = await import(`../../src/app/api/${name}/route.ts`);
+    for (const token of ["", "forged", createSession(Date.now() - 5 * 60 * 60 * 1000)]) {
+      const response = await GET(call("GET", undefined, { cookie: `${SESSION_COOKIE}=${token}` }));
+      expect(response.status).toBe(401);
+      expect(await response.json()).not.toHaveProperty("data");
+    }
+    expect((await GET(call("GET", undefined, evaluatorHeaders()))).status).toBe(200);
+  });
+  it("blocks missing, expired and cross-origin subscription requests", async () => {
+    const { POST } = await import("@/app/api/subscribe/route");
+    const input = { providerId: 1 };
+    expect((await POST(call("POST", input))).status).toBe(401);
+    expect((await POST(call("POST", input, { cookie: `${SESSION_COOKIE}=${createSession(Date.now() - 5 * 60 * 60 * 1000)}`, origin: "http://localhost" }))).status).toBe(401);
+    expect((await POST(call("POST", input, { ...evaluatorHeaders(), origin: "https://evil.test" }))).status).toBe(403);
+    expect(await db().payment.count()).toBe(0);
   });
 });

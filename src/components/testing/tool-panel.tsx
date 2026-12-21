@@ -1,12 +1,12 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { SignOut } from "@/components/ui/sign-out";
 import { Button } from "@/components/ui/button";
 import { controlClass, Field } from "@/components/ui/field";
 import { ErrorNotice } from "@/components/ui/feedback";
-import { api, ApiError } from "@/lib/api-client";
+import { api } from "@/lib/api-client";
 import type { ProviderSummary, ToolResult, ToolState } from "@/types/api";
 import { ExecutionLog, type LogEntry } from "./execution-log";
 import { StatePanels } from "./state-panels";
@@ -23,7 +23,6 @@ interface Tool {
 const BASE = "/api/test-tools";
 
 export function ToolPanel({ services }: { services: { id: number; name: string }[] }) {
-  const router = useRouter();
   const client = useQueryClient();
   const [service, setService] = useState("1");
   const [providerId, setProviderId] = useState("1");
@@ -47,6 +46,7 @@ export function ToolPanel({ services }: { services: { id: number; name: string }
   const oneService = service === "mixed" ? 1 : Number(service);
 
   async function run(tool: Tool) {
+    if ((tool.id === "toggle" || tool.id === "renew-all") && !window.confirm(`Run "${tool.label}"? This changes provider records in the evaluation database.`)) return;
     setRunning(tool.id);
     const add = (entry: Omit<LogEntry, "id" | "at">) => setLog((all) => [{ id: crypto.randomUUID(), at: new Date().toISOString(), ...entry }, ...all].slice(0, 30));
     try {
@@ -54,18 +54,12 @@ export function ToolPanel({ services }: { services: { id: number; name: string }
       if (data && "checks" in data) add({ title: data.title, result: data });
       else add({ title: message });
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) return router.refresh();
       add({ title: tool.label, error: error instanceof Error ? error.message : "The test could not run" });
     } finally {
       setRunning(null);
       void client.invalidateQueries({ queryKey: ["tool-providers"] });
       void client.invalidateQueries({ queryKey: ["tool-state"] });
     }
-  }
-
-  async function signOut() {
-    await api(`${BASE}/session`, "DELETE").catch(() => undefined);
-    router.refresh();
   }
 
   const payment = (scenario: string, label: string, description: string): Tool => ({
@@ -90,9 +84,7 @@ export function ToolPanel({ services }: { services: { id: number; name: string }
             Each test calls the real API and checks the database afterwards. When quotas run out, pay for all providers to refill them.
           </p>
         </div>
-        <Button size="sm" variant="secondary" onClick={signOut}>
-          Sign out
-        </Button>
+        <SignOut />
       </div>
 
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">

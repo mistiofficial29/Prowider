@@ -82,12 +82,13 @@ export function ProviderCard({ provider: p, refreshedAt, onShowLeads }: Props) {
           variant="secondary"
           loading={subscribe.isPending}
           disabled={p.renewalPending}
-          onClick={() => subscribe.mutate(p.id)}
+          onClick={() => { if (window.confirm(`Create a pending subscription for ${p.name}?`)) subscribe.mutate(p.id); }}
           aria-label={`${p.renewalPending ? "Payment pending" : "Subscribe"} for ${p.name}`}
         >
           {p.renewalPending ? "Payment due" : "Subscribe"}
         </Button>
       </div>
+      {subscribe.isSuccess && <p role="status" className="mt-2 text-sm text-success">Payment request created. Awaiting verified payment.</p>}
       {subscribe.isError && (
         <p role="alert" className="mt-2 text-sm text-danger-ink">
           {subscribe.error.message}

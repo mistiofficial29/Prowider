@@ -1,5 +1,6 @@
 "use client";
 
+import { SignOut } from "@/components/ui/sign-out";
 import { useRef, useState } from "react";
 import { ErrorNotice, Skeleton } from "@/components/ui/feedback";
 import { useDashboard } from "@/hooks/use-dashboard";
@@ -26,6 +27,7 @@ export function Dashboard() {
           <h1 className="text-3xl font-semibold tracking-tight text-navy">Provider dashboard</h1>
           <p className="mt-2 text-muted">All eight providers and the leads they have received.</p>
         </div>
+        <SignOut />
         {dataUpdatedAt > 0 && (
           <p className="flex items-center gap-2 text-sm text-muted tabular-nums">
             <span className={`size-2 rounded-full ${isError ? "bg-danger" : "bg-success"}`} aria-hidden="true" />

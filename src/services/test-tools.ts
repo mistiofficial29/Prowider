@@ -1,7 +1,7 @@
 import "server-only";
 import { randomInt, randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
-import { signWebhook, WEBHOOK_TOLERANCE_SECONDS } from "@/lib/security";
+import { SESSION_COOKIE, signWebhook, WEBHOOK_TOLERANCE_SECONDS } from "@/lib/security";
 import type { ApiResponse, EnquiryResult, ProviderSummary, ToolResult, ToolState } from "@/types/api";
 import { getProviders } from "./dashboard";
 import { runIntegrityChecks } from "./integrity";
@@ -11,7 +11,7 @@ import type { PendingPayment } from "./subscription";
 
 /*
  * Evaluation helpers. Leads, subscriptions and webhooks go through the public
- * HTTP endpoints, exactly as an outside caller would use them. Every pass or
+ * HTTP endpoints, using the evaluator session for the protected subscription route. Every pass or
  * fail below is computed from real responses and from the database.
  */
 
@@ -47,6 +47,7 @@ async function post<T>(label: string, url: string, body: string, headers: Record
       body,
       cache: "no-store",
       signal: AbortSignal.timeout(50_000),
+      redirect: "error",
     });
     const parsed = (await response.json().catch(() => null)) as ApiResponse<T> | null;
     return done(response.status, parsed?.message ?? "Response was not JSON", parsed);
@@ -287,8 +288,8 @@ function deliverWebhook(baseUrl: string, label: string, body: string, headers?: 
   );
 }
 
-async function subscribe(baseUrl: string, providerId: number) {
-  const call = await post<PendingPayment>("Subscribe", `${baseUrl}/api/subscribe`, JSON.stringify({ providerId }));
+async function subscribe(baseUrl: string, providerId: number, session: string) {
+  const call = await post<PendingPayment>("Subscribe", `${baseUrl}/api/subscribe`, JSON.stringify({ providerId }), { cookie: `${SESSION_COOKIE}=${session}`, origin: new URL(baseUrl).origin });
   if (!call.body?.data) throw new Error(`Subscribe returned HTTP ${call.status}`);
   return { call, payment: call.body.data };
 }
@@ -350,9 +351,9 @@ const PAYMENT_TITLES: Record<PaymentScenario, string> = {
   "invalid-signature": "Invalid webhook signatures",
 };
 
-export async function simulatePayment(baseUrl: string, providerId: number, scenario: PaymentScenario) {
+export async function simulatePayment(baseUrl: string, providerId: number, scenario: PaymentScenario, session: string) {
   return runTool(`${PAYMENT_TITLES[scenario]}: Provider ${providerId}`, async () => {
-    const { call, payment } = await subscribe(baseUrl, providerId);
+    const { call, payment } = await subscribe(baseUrl, providerId, session);
     const before = await paymentState(payment);
     const responses: Call<unknown>[] = [call];
     const checks: Check[] = [stillPending(before)];
@@ -430,12 +431,12 @@ export async function simulatePayment(baseUrl: string, providerId: number, scena
 }
 
 /** A signed successful payment for every provider: the honest way to refill quotas. */
-export function renewAllProviders(baseUrl: string) {
+export function renewAllProviders(baseUrl: string, session: string) {
   return runTool("Successful payment for all providers", async () => {
     const providers = await db().provider.findMany({ select: { id: true }, orderBy: { id: "asc" } });
     const responses = await allAtOnce(
       providers.map(({ id }) => async () => {
-        const { payment } = await subscribe(baseUrl, id);
+        const { payment } = await subscribe(baseUrl, id, session);
         return deliverWebhook(baseUrl, payment.providerName, webhookBody(payment, "payment.success"));
       }),
     );
